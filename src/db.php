@@ -1,0 +1,203 @@
+<?php
+declare(strict_types=1);
+defined('APP_ROOT') || exit; // only via index.php – never called directly
+
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo instanceof PDO) {
+        return $pdo;
+    }
+    if (!is_dir(DATA_DIR) && !mkdir(DATA_DIR, 0775, true) && !is_dir(DATA_DIR)) {
+        throw new RuntimeException('Cannot create data directory: ' . DATA_DIR);
+    }
+    $pdo = new PDO('sqlite:' . DATA_DIR . '/librarious.sqlite', null, null, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    $pdo->exec('PRAGMA foreign_keys = ON');
+    $pdo->exec('PRAGMA busy_timeout = 5000');
+    // Overwrite deleted content with zeros – otherwise erased member data stays readable in the database file
+    $pdo->exec('PRAGMA secure_delete = ON');
+    db_migrate($pdo);
+    return $pdo;
+}
+
+/**
+ * Simple versioned migrations using SQLite's user_version pragma.
+ * To change the schema, append a new entry (SQL string or callable) – never edit applied ones.
+ */
+function db_migrate(PDO $pdo): void
+{
+    $migrations = [
+        1 => <<<'SQL'
+            CREATE TABLE users (
+                id             INTEGER PRIMARY KEY AUTOINCREMENT,
+                name           TEXT    NOT NULL,
+                email          TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+                password_hash  TEXT    NOT NULL,
+                failed_logins  INTEGER NOT NULL DEFAULT 0,
+                locked_until   INTEGER,
+                last_login_at  TEXT,
+                created_at     TEXT    NOT NULL
+            );
+
+            CREATE TABLE login_codes (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                code_hash   TEXT    NOT NULL,
+                expires_at  INTEGER NOT NULL,
+                attempts    INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE members (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                member_no   TEXT,
+                first_name  TEXT NOT NULL,
+                last_name   TEXT NOT NULL,
+                email       TEXT,
+                phone       TEXT,
+                street      TEXT,
+                zip         TEXT,
+                city        TEXT,
+                joined_at   TEXT,
+                status      TEXT NOT NULL DEFAULT 'active',
+                notes       TEXT,
+                created_at  TEXT NOT NULL,
+                updated_at  TEXT NOT NULL
+            );
+            CREATE INDEX idx_members_name ON members (last_name, first_name);
+
+            CREATE TABLE settings (
+                key    TEXT PRIMARY KEY,
+                value  TEXT NOT NULL DEFAULT ''
+            );
+        SQL,
+
+        // Privacy policy consent date + unique member numbers.
+        // (Pre-release databases still had a birth_date column, which is removed here.)
+        2 => function (PDO $pdo): void {
+            $cols = array_column($pdo->query('PRAGMA table_info(members)')->fetchAll(), 'name');
+            if (in_array('birth_date', $cols, true)) {
+                $pdo->exec('ALTER TABLE members DROP COLUMN birth_date');
+            }
+            $pdo->exec('ALTER TABLE members ADD COLUMN privacy_accepted_at TEXT');
+            $pdo->exec('CREATE UNIQUE INDEX idx_members_no ON members (member_no) WHERE member_no IS NOT NULL');
+        },
+
+        // Exit date, recycle bin, anonymisation, read-only role, change log
+        3 => <<<'SQL'
+            ALTER TABLE members ADD COLUMN left_at TEXT;
+            ALTER TABLE members ADD COLUMN deleted_at TEXT;
+            ALTER TABLE members ADD COLUMN anonymised_at TEXT;
+            CREATE INDEX idx_members_deleted ON members (deleted_at);
+
+            ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'admin';
+
+            CREATE TABLE audit_log (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at   TEXT    NOT NULL,
+                user_id      INTEGER,
+                user_name    TEXT,
+                action       TEXT    NOT NULL,
+                entity_type  TEXT,
+                entity_id    INTEGER,
+                entity_label TEXT,
+                details      TEXT
+            );
+            CREATE INDEX idx_audit_entity ON audit_log (entity_type, entity_id);
+            CREATE INDEX idx_audit_created ON audit_log (created_at);
+        SQL,
+
+        // Optional IBAN (encrypted, see src/crypto.php)
+        4 => 'ALTER TABLE members ADD COLUMN iban TEXT;',
+
+        // Sign-in throttling per IP address and per account (see src/auth.php)
+        5 => <<<'SQL'
+            CREATE TABLE login_throttle (
+                key           TEXT    PRIMARY KEY,
+                fails         INTEGER NOT NULL DEFAULT 0,
+                window_start  INTEGER NOT NULL,
+                locked_until  INTEGER
+            );
+        SQL,
+
+        // Library: titles (one per ISBN), physical copies, loans/reservations, member accounts
+        6 => <<<'SQL'
+            CREATE TABLE titles (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                isbn         TEXT UNIQUE,
+                title        TEXT NOT NULL,
+                subtitle     TEXT,
+                authors      TEXT,
+                publisher    TEXT,
+                published    TEXT,
+                pages        INTEGER,
+                language     TEXT,
+                description  TEXT,
+                cover        TEXT,
+                created_at   TEXT NOT NULL,
+                updated_at   TEXT NOT NULL
+            );
+            CREATE INDEX idx_titles_title ON titles (title COLLATE NOCASE);
+
+            CREATE TABLE copies (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                title_id      INTEGER NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+                inventory_no  TEXT NOT NULL UNIQUE,
+                note          TEXT,
+                created_at    TEXT NOT NULL
+            );
+            CREATE INDEX idx_copies_title ON copies (title_id);
+
+            -- status: reserved → lent → returned, or reserved → cancelled / expired.
+            -- member_id becomes NULL when the member is deleted or anonymised (reading history is personal data).
+            CREATE TABLE loans (
+                id               INTEGER PRIMARY KEY AUTOINCREMENT,
+                copy_id          INTEGER NOT NULL REFERENCES copies(id) ON DELETE CASCADE,
+                member_id        INTEGER REFERENCES members(id) ON DELETE SET NULL,
+                status           TEXT NOT NULL,
+                reserved_at      TEXT,
+                pickup_until     TEXT,
+                lent_at          TEXT,
+                due_at           TEXT,
+                returned_at      TEXT,
+                reminder_sent_at TEXT,
+                overdue_sent_at  TEXT,
+                created_at       TEXT NOT NULL
+            );
+            -- A copy can only have one open loan or reservation at a time
+            CREATE UNIQUE INDEX idx_loans_open_copy ON loans (copy_id) WHERE status IN ('reserved', 'lent');
+            CREATE INDEX idx_loans_member ON loans (member_id, status);
+            CREATE INDEX idx_loans_status ON loans (status, due_at);
+
+            -- Sign-in accounts for members (role 'member'); staff accounts may be linked to a member too
+            ALTER TABLE users ADD COLUMN member_id INTEGER REFERENCES members(id) ON DELETE SET NULL;
+            CREATE UNIQUE INDEX idx_users_member ON users (member_id) WHERE member_id IS NOT NULL;
+
+            -- One-time links to set a password (invitation / reset by an administrator)
+            CREATE TABLE password_tokens (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token_hash  TEXT    NOT NULL UNIQUE,
+                expires_at  INTEGER NOT NULL
+            );
+        SQL,
+    ];
+
+    $version = (int)$pdo->query('PRAGMA user_version')->fetchColumn();
+    foreach ($migrations as $v => $migration) {
+        if ($v <= $version) {
+            continue;
+        }
+        $pdo->beginTransaction();
+        try {
+            is_callable($migration) ? $migration($pdo) : $pdo->exec($migration);
+            $pdo->exec('PRAGMA user_version = ' . (int)$v);
+            $pdo->commit();
+        } catch (Throwable $ex) {
+            $pdo->rollBack();
+            throw $ex;
+        }
+    }
+}
