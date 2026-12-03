@@ -31,7 +31,7 @@ function render_audit_list(array $entries, bool $showEntity = true): void
                 </div>
                 <div class="audit-meta muted small">
                     <time datetime="<?= e(date('c', strtotime($entry['created_at']))) ?>"><?= e(format_datetime($entry['created_at'])) ?></time>
-                    · <?= e($entry['user_name'] === 'System' ? t('System') : (string)$entry['user_name']) ?>
+                    · <?= e(audit_user_label($entry)) ?>
                 </div>
                 <?php if ($details): ?>
                     <ul class="audit-details small">

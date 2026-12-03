@@ -6,13 +6,10 @@ defined('APP_ROOT') || exit; // only via index.php – never called directly
  * Member accounts: members sign in to browse the catalogue, reserve books and see their loans.
  *
  * Administrators invite a member from the member's page. That creates a user with role 'member' linked to the
- * member record (users.member_id) and no password yet, and mails a one-time link to set one (valid INVITE_TTL).
- * The same link type resets a forgotten password ("Send new password link").
+ * member record (users.member_id) and mails a link to the sign-in page. Member accounts have no password: they sign
+ * in with their e-mail address and a code sent to it (see request_member_login_code() in src/auth.php).
  * If a staff account with the member's e-mail address already exists, it is linked instead – staff can borrow too.
- * Sign-in works exactly like for staff (password + e-mail code).
  */
-
-const INVITE_TTL = 7 * 86400;
 
 /** The account linked to a member, or null. */
 function member_account(int $memberId): ?array
@@ -22,7 +19,7 @@ function member_account(int $memberId): ?array
     return $st->fetch() ?: null;
 }
 
-/** Account state for display: none, invited (no password yet), expired (invitation expired), active, staff (linked staff account). */
+/** Account state for display: none, invited (never signed in yet), active, staff (linked staff account). */
 function member_account_state(?array $account): string
 {
     if (!$account) {
@@ -31,12 +28,7 @@ function member_account_state(?array $account): string
     if ($account['role'] !== 'member') {
         return 'staff';
     }
-    if ($account['password_hash'] === '') {
-        $st = db()->prepare('SELECT MAX(expires_at) FROM password_tokens WHERE user_id = ?');
-        $st->execute([$account['id']]);
-        return (int)$st->fetchColumn() > time() ? 'invited' : 'expired';
-    }
-    return 'active';
+    return $account['last_login_at'] ? 'active' : 'invited';
 }
 
 /** Absolute base URL of the app (for links in e-mails): config.php → base_url, or derived from the current request. */
@@ -46,37 +38,13 @@ function app_base_url(): string
     if ($base !== '') {
         return $base;
     }
-    $host = (string)($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? 'localhost');
-    if (!preg_match('/^[a-z0-9.\-]+(:\d+)?$/i', $host)) {
-        $host = 'localhost';
-    }
+    $host = app_host() ?? 'localhost';
     $dir = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/index.php'))), '/');
     return (is_https() ? 'https' : 'http') . '://' . $host . $dir;
 }
 
-/** Create a new one-time password link for a user (older links stop working). Returns the token. */
-function create_password_token(int $userId): string
-{
-    $token = bin2hex(random_bytes(32));
-    db()->prepare('DELETE FROM password_tokens WHERE user_id = ?')->execute([$userId]);
-    db()->prepare('INSERT INTO password_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)')
-        ->execute([$userId, hash('sha256', $token), time() + INVITE_TTL]);
-    return $token;
-}
-
-/** The user a valid, unexpired token belongs to – or null. */
-function user_for_password_token(string $token): ?array
-{
-    if (!preg_match('/^[0-9a-f]{64}$/', $token)) {
-        return null;
-    }
-    $st = db()->prepare('SELECT u.* FROM password_tokens p JOIN users u ON u.id = p.user_id WHERE p.token_hash = ? AND p.expires_at > ?');
-    $st->execute([hash('sha256', $token), time()]);
-    return $st->fetch() ?: null;
-}
-
 /**
- * Invite a member, or send a new password link to an existing member account.
+ * Invite a member (again).
  * Returns [true, success message] or [false, error message].
  */
 function invite_member(array $member): array
@@ -111,30 +79,21 @@ function invite_member(array $member): array
         $account = find_user((int)db()->lastInsertId());
     }
 
-    $isReset = $account['password_hash'] !== '';
-    $link = app_base_url() . '/' . url('set_password', ['token' => create_password_token((int)$account['id'])]);
-    $days = intdiv(INVITE_TTL, 86400);
     try {
-        send_mail($account['email'], $isReset
-            ? t('Set a new password for {club}', ['club' => club_name()])
-            : t('Your invitation to the library of {club}', ['club' => club_name()]), [
-            'title'    => $isReset ? t('Set a new password') : t('Welcome to the library'),
+        send_mail($account['email'], t('Your invitation to the library of {club}', ['club' => club_name()]), [
+            'title'    => t('Welcome to the library'),
             'greeting' => t('Hello {name},', ['name' => $member['first_name']]),
-            'lines'    => [$isReset
-                ? t('a new password was requested for your library account at {club}. Use the button below to set it.', ['club' => club_name()])
-                : t('you can now use the library of {club} online: browse the catalogue, reserve books and see what you have borrowed. Use the button below to choose your password.', ['club' => club_name()])],
-            'button'   => [$isReset ? t('Set new password') : t('Choose password'), $link],
-            'after'    => [t('The link is valid for {days} days and can only be used once. You sign in with this e-mail address.', ['days' => $days])],
+            'lines'    => [t('you can now use the library of {club} online: browse the catalogue, reserve books and see what you have borrowed.', ['club' => club_name()])],
+            'button'   => [t('Sign in'), app_base_url() . '/' . url('login')],
+            'after'    => [t('You sign in with this e-mail address ({email}). You don\'t need a password: each time, we send you a code by e-mail.', ['email' => $account['email']])],
             'note'     => t('If you did not expect this e-mail, you can ignore it.'),
         ]);
     } catch (Throwable $ex) {
         log_error('Sending member invitation failed', $ex);
         return [false, t('The e-mail could not be sent. Please check the mail configuration (Settings → E-mail).')];
     }
-    audit($isReset ? 'member.password_link' : 'member.invited', 'member', (int)$member['id'], member_name($member));
-    return [true, $isReset
-        ? t('A link to set a new password has been sent to {email}.', ['email' => $account['email']])
-        : t('An invitation has been sent to {email}.', ['email' => $account['email']])];
+    audit('member.invited', 'member', (int)$member['id'], member_name($member));
+    return [true, t('An invitation has been sent to {email}.', ['email' => $account['email']])];
 }
 
 /**
@@ -173,12 +132,23 @@ function member_account_email_problem(int $memberId, string $email): ?string
     return $st->fetchColumn() ? t('The e-mail address {email} is already used by another account.', ['email' => $email]) : null;
 }
 
-/** After a member was saved: keep name and sign-in address of the member account in sync. */
+/**
+ * After a member was saved (member form or CSV import): former members lose their access (account and open
+ * reservations); otherwise name and sign-in address of the member account follow the member record.
+ * Check member_account_email_problem() before saving.
+ */
 function sync_member_account(int $memberId): void
 {
-    $account = member_account($memberId);
     $member = find_member($memberId);
-    if ($account && $member && $account['role'] === 'member') {
+    if (!$member) {
+        return;
+    }
+    if (!member_can_borrow($member)) {
+        revoke_member_access($member);
+        return;
+    }
+    $account = member_account($memberId);
+    if ($account && $account['role'] === 'member') {
         db()->prepare('UPDATE users SET name = ?, email = ? WHERE id = ?')
             ->execute([member_name($member), mb_strtolower((string)$member['email']), $account['id']]);
     }

@@ -158,8 +158,7 @@ layout_header(member_name($member), 'members');
         <dt><?= e(t('Status')) ?></dt>
         <dd><?= match ($accountState) {
             'none'    => '<span class="badge">' . e(t('No account')) . '</span>',
-            'invited' => '<span class="badge badge-reserved">' . e(t('Invited')) . '</span> <span class="muted small">' . e(t('waiting for the member to choose a password')) . '</span>',
-            'expired' => '<span class="badge badge-warn">' . e(t('Invitation expired')) . '</span>',
+            'invited' => '<span class="badge badge-reserved">' . e(t('Invited')) . '</span> <span class="muted small">' . e(t('has not signed in yet')) . '</span>',
             'active'  => '<span class="badge badge-available">' . e(t('Active')) . '</span>',
             'staff'   => '<span class="badge badge-passive">' . e(t('Linked to a staff account')) . '</span> ' . e($account['name']),
         } ?></dd>
@@ -169,12 +168,11 @@ layout_header(member_name($member), 'members');
         <?php endif; ?>
     </dl>
     <div class="form-actions">
-        <?php if ($accountState !== 'staff' && member_can_borrow($member)): ?>
+        <?php if (in_array($accountState, ['none', 'invited'], true) && member_can_borrow($member)): ?>
             <form method="post">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="invite">
-                <button type="submit" class="btn btn-primary"><?= e(match ($accountState) {
-                    'none' => t('Send invitation'), 'active' => t('Send new password link'), default => t('Send invitation again') }) ?></button>
+                <button type="submit" class="btn btn-primary"><?= e($accountState === 'none' ? t('Send invitation') : t('Send invitation again')) ?></button>
             </form>
         <?php elseif ($accountState === 'none'): ?>
             <span class="muted small"><?= e(t('Former members cannot get an account.')) ?></span>

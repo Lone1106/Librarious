@@ -15,11 +15,36 @@ defined('APP_ROOT') || exit; // only via index.php – never called directly
  * Book data and covers come from the German National Library (https://www.dnb.de), with Open Library
  * (https://openlibrary.org) as fallback for books the DNB doesn't know and as source for descriptions. Requests are made by the server and only
  * contain the ISBN or the title/author searched for – no visitor or member data leaves the server. Covers are stored locally in uploads/covers/.
+ * Each service can be switched off under Settings (BOOK_SOURCES); a switched-off service is never contacted.
  */
 
 const COVER_DIR = UPLOAD_DIR . '/covers';
 const MAX_COVER_BYTES = 3 * 1024 * 1024;
 const COVER_TYPES = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp'];
+
+/** External book data services: key → [name, what it is used for]. Each can be switched off under Settings. */
+const BOOK_SOURCES = [
+    'dnb'         => ['German National Library', 'Book data and publisher covers. Knows nearly every book published in Germany.'],
+    'openlibrary' => ['Open Library', 'Book data, descriptions and covers. Better for books from abroad; also lists all editions of a book.'],
+];
+
+/** Is the book data service $key (see BOOK_SOURCES) switched on? Both are on unless switched off under Settings. */
+function book_source_enabled(string $key): bool
+{
+    return setting('source_' . $key, '1') === '1';
+}
+
+/** Keys of the switched-on book data services, in order of preference. */
+function enabled_book_sources(): array
+{
+    return array_values(array_filter(array_keys(BOOK_SOURCES), 'book_source_enabled'));
+}
+
+/** Names of the switched-on services for texts, e.g. "German National Library, Open Library". */
+function book_sources_label(): string
+{
+    return implode(', ', array_map(fn($k) => t(BOOK_SOURCES[$k][0]), enabled_book_sources()));
+}
 
 /** After this many days, returned loans are detached from the member – a reading history is personal data. */
 const LOAN_HISTORY_DAYS = 365;
@@ -153,6 +178,9 @@ const BOOK_LANGUAGES = [
  */
 function openlibrary_lookup(string $isbn): ?array
 {
+    if (!book_source_enabled('openlibrary')) {
+        return null;
+    }
     $res = http_get('https://openlibrary.org/api/books?bibkeys=ISBN:' . $isbn . '&format=json&jscmd=data', 1024 * 1024);
     if (!$res || $res[0] !== 200) {
         throw new RuntimeException('Open Library lookup failed' . ($res ? ' (HTTP ' . $res[0] . ')' : ''));
@@ -205,6 +233,9 @@ function openlibrary_lookup(string $isbn): ?array
  */
 function openlibrary_search(string $title, string $author = '', int $limit = 10): array
 {
+    if (!book_source_enabled('openlibrary')) {
+        return [];
+    }
     // Any author term in the query makes Open Library drop the matching editions (and with them the ISBNs),
     // so we search by title only and filter by author here – fetching more works to filter from.
     $params = ['title' => $title, 'limit' => $author !== '' ? 50 : $limit, 'lang' => lang(), 'fields' => implode(',', [
@@ -257,6 +288,9 @@ function openlibrary_search(string $title, string $author = '', int $limit = 10)
  */
 function openlibrary_editions(string $workId, string $authors = ''): array
 {
+    if (!book_source_enabled('openlibrary')) {
+        return [];
+    }
     $res = http_get('https://openlibrary.org/works/' . $workId . '/editions.json?limit=100', 2 * 1024 * 1024);
     if (!$res || $res[0] !== 200) {
         throw new RuntimeException('Open Library editions lookup failed' . ($res ? ' (HTTP ' . $res[0] . ')' : ''));
@@ -302,6 +336,9 @@ function openlibrary_editions(string $workId, string $authors = ''): array
  */
 function dnb_query(string $cql, int $max): array
 {
+    if (!book_source_enabled('dnb')) {
+        return [];
+    }
     $res = http_get('https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&recordSchema=MARC21-xml'
         . '&maximumRecords=' . $max . '&query=' . rawurlencode($cql), 4 * 1024 * 1024);
     if (!$res || $res[0] !== 200) {
@@ -429,12 +466,16 @@ function dnb_search(string $title, string $author = '', int $limit = 20): array
 
 /**
  * Download the cover for an ISBN into uploads/covers/ – from the DNB (publisher covers via MVB), otherwise from
- * Open Library. Returns the file name or null.
+ * Open Library (only the switched-on services). Returns the file name or null.
  */
 function fetch_cover(string $isbn): ?string
 {
-    foreach (['https://portal.dnb.de/opac/mvb/cover?isbn=' . $isbn,
-              'https://covers.openlibrary.org/b/isbn/' . $isbn . '-L.jpg?default=false'] as $url) {
+    $urls = [
+        'dnb'         => 'https://portal.dnb.de/opac/mvb/cover?isbn=' . $isbn,
+        'openlibrary' => 'https://covers.openlibrary.org/b/isbn/' . $isbn . '-L.jpg?default=false',
+    ];
+    $info = false;
+    foreach (array_intersect_key($urls, array_flip(enabled_book_sources())) as $url) {
         $res = http_get($url, MAX_COVER_BYTES);
         $info = $res && $res[0] === 200 && $res[1] !== '' ? @getimagesizefromstring($res[1]) : false;
         if ($info && isset(COVER_TYPES[$info[2]]) && $info[0] >= 20 && $info[1] >= 20) {
@@ -579,12 +620,28 @@ function set_title_cover(int $id, ?string $cover): void
     }
 }
 
-/** Delete a title with all copies and their loan history. Only allowed when no copy is reserved or lent. */
-function delete_title(array $title): void
+/**
+ * Delete a title with all copies and their loan history – not while a copy is reserved or lent (returns false then).
+ * Check and delete run in one write transaction, so no reservation can slip in between and be deleted with it.
+ */
+function delete_title(array $title): bool
 {
-    db()->prepare('DELETE FROM titles WHERE id = ?')->execute([$title['id']]);
+    $db = db();
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        if (title_open_loans((int)$title['id']) > 0) {
+            $db->exec('ROLLBACK');
+            return false;
+        }
+        $db->prepare('DELETE FROM titles WHERE id = ?')->execute([$title['id']]);
+        audit('book.deleted', 'book', (int)$title['id'], title_label($title));
+        $db->exec('COMMIT');
+    } catch (Throwable $ex) {
+        $db->exec('ROLLBACK');
+        throw $ex;
+    }
     delete_cover($title['cover']);
-    audit('book.deleted', 'book', (int)$title['id'], title_label($title));
+    return true;
 }
 
 function title_open_loans(int $titleId): int
@@ -629,6 +686,27 @@ function add_copies(int $titleId, int $count, string $note = ''): array
         throw $ex;
     }
     return $numbers;
+}
+
+/** Remove a copy with its lending history – not while it is reserved or lent (returns false then). */
+function delete_copy(array $copy): bool
+{
+    $db = db();
+    $db->exec('BEGIN IMMEDIATE'); // check and delete together, so no reservation can slip in between
+    try {
+        $st = $db->prepare('SELECT 1 FROM loans WHERE copy_id = ? AND ' . OPEN_LOAN_SQL);
+        $st->execute([$copy['id']]);
+        if ($st->fetchColumn()) {
+            $db->exec('ROLLBACK');
+            return false;
+        }
+        $db->prepare('DELETE FROM copies WHERE id = ?')->execute([$copy['id']]);
+        $db->exec('COMMIT');
+    } catch (Throwable $ex) {
+        $db->exec('ROLLBACK');
+        throw $ex;
+    }
+    return true;
 }
 
 function find_copy(int $id): ?array
@@ -932,6 +1010,20 @@ function lending_maintenance(array $system): void
     $db = db();
     $today = date('Y-m-d');
 
+    // E-mail to the borrower of $loan. A run sends at most MAINTENANCE_MAX_MAILS and stops after
+    // MAINTENANCE_MAX_MAIL_FAILURES failures (mail server down?) – the rest follow with the next run, an hour later.
+    $sent = $failed = 0;
+    $mail = function (array $loan, string $subject, array $content) use (&$sent, &$failed): bool {
+        $member = $loan['member_id'] ? find_member((int)$loan['member_id']) : null;
+        if (!$member || !valid_email((string)$member['email'])
+            || $sent + $failed >= MAINTENANCE_MAX_MAILS || $failed >= MAINTENANCE_MAX_MAIL_FAILURES) {
+            return false;
+        }
+        $ok = notify_member($member, $subject, $content);
+        $ok ? $sent++ : $failed++;
+        return $ok;
+    };
+
     // 1. Reservations not picked up in time
     $st = $db->prepare("SELECT id FROM loans WHERE status = 'reserved' AND pickup_until < ?");
     $st->execute([$today]);
@@ -946,8 +1038,7 @@ function lending_maintenance(array $system): void
         $st->execute([$today, date('Y-m-d', strtotime("+$days days"))]);
         foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) {
             $loan = find_loan((int)$id);
-            $member = $loan['member_id'] ? find_member((int)$loan['member_id']) : null;
-            if ($member && notify_member($member, t('Reminder: "{title}" is due on {date}', ['title' => title_label($loan), 'date' => format_date($loan['due_at'])]), [
+            if ($mail($loan, t('Reminder: "{title}" is due on {date}', ['title' => title_label($loan), 'date' => format_date($loan['due_at'])]), [
                 'title' => t('Return reminder'),
                 'lines' => [t('this is a friendly reminder that "{title}" is due back on {date}.', ['title' => title_label($loan), 'date' => format_date($loan['due_at'])])],
                 'note'  => t('If you have already returned the book, you can ignore this e-mail.'),
@@ -962,8 +1053,7 @@ function lending_maintenance(array $system): void
     $st->execute([$today]);
     foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) {
         $loan = find_loan((int)$id);
-        $member = $loan['member_id'] ? find_member((int)$loan['member_id']) : null;
-        if ($member && notify_member($member, t('Overdue: "{title}"', ['title' => title_label($loan)]), [
+        if ($mail($loan, t('Overdue: "{title}"', ['title' => title_label($loan)]), [
             'title' => t('Book overdue'),
             'lines' => [t('"{title}" was due back on {date}. Please return it as soon as possible.', ['title' => title_label($loan), 'date' => format_date($loan['due_at'])])],
             'note'  => t('If you have already returned the book, you can ignore this e-mail.'),
@@ -972,7 +1062,10 @@ function lending_maintenance(array $system): void
         }
     }
 
-    // 4. Old lending history: keep the numbers, forget who borrowed what
+    // 4. Old lending history: keep the numbers, forget who borrowed what – in the loans and in the change log,
+    //    whose lending entries name the member and the book
+    $cutoff = date('Y-m-d H:i:s', strtotime('-' . LOAN_HISTORY_DAYS . ' days'));
     $db->prepare('UPDATE loans SET member_id = NULL WHERE member_id IS NOT NULL AND NOT ' . OPEN_LOAN_SQL . ' AND COALESCE(returned_at, created_at) < ?')
-        ->execute([date('Y-m-d H:i:s', strtotime('-' . LOAN_HISTORY_DAYS . ' days'))]);
+        ->execute([$cutoff]);
+    $db->prepare("DELETE FROM audit_log WHERE action LIKE 'loan.%' AND created_at < ?")->execute([$cutoff]);
 }

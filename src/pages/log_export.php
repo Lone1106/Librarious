@@ -22,7 +22,7 @@ while ($entry = $st->fetch()) {
     }
     csv_write_row($out, [
         format_datetime($entry['created_at']),
-        $entry['user_name'] === 'System' ? t('System') : (string)$entry['user_name'],
+        audit_user_label($entry),
         audit_action_label($entry['action']),
         $affects,
         implode(' | ', audit_details($entry)),

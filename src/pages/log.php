@@ -13,7 +13,8 @@ $entries = audit_entries(LOG_PER_PAGE, ($page - 1) * LOG_PER_PAGE);
 layout_header(t('Change log'), 'log');
 ?>
 <div class="toolbar">
-    <p class="muted intro"><?= e(t('All changes to members, users and settings. Entries are kept for {years} years; personal data is removed when a member is deleted permanently or anonymised.', ['years' => intdiv(AUDIT_RETENTION_DAYS, 365)])) ?></p>
+    <p class="muted intro"><?= e(t('All changes to members, users and settings. Entries are kept for {years} years, lending entries for {days} days; personal data is removed when a member is deleted permanently or anonymised.',
+        ['years' => intdiv(AUDIT_RETENTION_DAYS, 365), 'days' => LOAN_HISTORY_DAYS])) ?></p>
     <?php if ($total): ?>
         <div class="actions"><a class="btn" href="<?= e(url('log_export')) ?>" download><?= icon('download') ?> <?= e(t('Download CSV')) ?></a></div>
     <?php endif; ?>

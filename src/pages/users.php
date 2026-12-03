@@ -29,6 +29,10 @@ if (is_post()) {
         }
         db()->prepare('DELETE FROM users WHERE id = ?')->execute([$target['id']]);
         audit('user.deleted', 'user', (int)$target['id'], $target['name']);
+        // Linked to a member? Without the account, nobody can pick up or cancel its reservations online
+        if ($target['member_id']) {
+            cancel_member_reservations((int)$target['member_id']);
+        }
         flash('success', t('User "{name}" deleted.', ['name' => $target['name']]));
         redirect('users');
     }
@@ -72,7 +76,7 @@ if (is_post()) {
     }
 }
 
-$users = db()->query("SELECT id, name, email, role, last_login_at FROM users WHERE role != 'member' ORDER BY name COLLATE NOCASE")->fetchAll();
+$users = db()->query("SELECT id, name, email, role, last_login_at FROM users WHERE role != 'member' ORDER BY name COLLATE ALPHA")->fetchAll();
 $roleOptions = array_map('t', ROLES);
 
 layout_header(t('Users'), 'users');
@@ -144,7 +148,7 @@ layout_header(t('Users'), 'users');
         <?php form_field('password_confirm', ['label' => t('Repeat password'), 'type' => 'password', 'required' => true], ''); ?>
     <?php form_section_end(); ?>
 
-    <?php form_section_start(t('Confirmation'), t('Required to confirm this action.'), 3); ?>
+    <?php form_section_start(t('Confirmation'), '', 3); ?>
         <?php form_field('current_password', ['label' => t('Your current password'), 'type' => 'password', 'required' => true], '', $errors['current_password'] ?? null); ?>
     <?php form_section_end(); ?>
 

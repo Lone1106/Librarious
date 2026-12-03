@@ -3,7 +3,7 @@ declare(strict_types=1);
 defined('APP_ROOT') || exit; // only via index.php – never called directly
 
 // Add a book (step 1: ISBN lookup or title search in the German National Library / Open Library, step 2: check the
-// data and save) or edit an existing one.
+// data and save) or edit an existing one. Only the services switched on under Settings are used (BOOK_SOURCES).
 // Administrators only (see page_allowed()).
 
 $id = (int)query('id');
@@ -25,8 +25,12 @@ $copies = '1';
 $searchTitle = mb_substr(query('search_title'), 0, 200);
 $searchAuthor = mb_substr(query('search_author'), 0, 200);
 $results = null;       // title search results or editions of a work (null = no search yet)
-$workId = preg_match('/^OL\d+W$/', query('work')) ? query('work') : '';
-$source = query('source') === 'ol' ? 'ol' : 'dnb'; // title search: German National Library (default) or Open Library
+$useDnb = book_source_enabled('dnb');
+$useOl = book_source_enabled('openlibrary');
+$online = $useDnb || $useOl;
+$workId = $useOl && preg_match('/^OL\d+W$/', query('work')) ? query('work') : '';
+// Title search: German National Library (default) or Open Library
+$source = $useOl && (query('source') === 'ol' || !$useDnb) ? 'ol' : 'dnb';
 
 // Step 1 → 2: look up the ISBN
 if (!$title && !is_post() && query('isbn') !== '') {
@@ -41,10 +45,10 @@ if (!$title && !is_post() && query('isbn') !== '') {
         $step = 'form';
         $data['isbn'] = $isbn;
         // German National Library first, then Open Library for books the DNB doesn't know
-        $sources = [
-            'DNB'          => ['dnb_lookup', t('Found in the German National Library. Please check the data and save.')],
-            'Open Library' => ['openlibrary_lookup', t('Found on Open Library. Please check the data and save.')],
-        ];
+        $sources = array_filter([
+            'DNB'          => $useDnb ? ['dnb_lookup', t('Found in the German National Library. Please check the data and save.')] : null,
+            'Open Library' => $useOl ? ['openlibrary_lookup', t('Found on Open Library. Please check the data and save.')] : null,
+        ]);
         $found = null;
         $unreachable = 0;
         foreach ($sources as $name => [$lookup, $message]) {
@@ -60,7 +64,7 @@ if (!$title && !is_post() && query('isbn') !== '') {
         }
         // The DNB has no descriptions (and no page count for announced books) – take them from Open Library if it
         // knows the book; nice to have, so failures are ignored
-        if ($found && $name === 'DNB') {
+        if ($found && $name === 'DNB' && $useOl) {
             try {
                 $ol = openlibrary_lookup($isbn) ?? [];
                 foreach (['description', 'pages'] as $key) {
@@ -76,10 +80,12 @@ if (!$title && !is_post() && query('isbn') !== '') {
             $hasRemoteCover = $found['has_cover'];
             unset($found['has_cover']);
             $data = $found + $data;
+        } elseif (!$sources) {
+            $lookupNotice = ['info', t('Looking up book data online is switched off in the settings. Please enter the details manually.')];
         } else {
             $lookupNotice = $unreachable === count($sources)
-                ? ['warning', t('Neither the German National Library nor Open Library could be reached. Please enter the details manually or try again later.')]
-                : ['info', t('Neither the German National Library nor Open Library know this ISBN. Please enter the details manually.')];
+                ? ['warning', t('The book data services could not be reached ({sources}). Please enter the details manually or try again later.', ['sources' => book_sources_label()])]
+                : ['info', t('This ISBN was not found (searched: {sources}). Please enter the details manually.', ['sources' => book_sources_label()])];
         }
     }
 } elseif (!$title && query('manual') === '1') {
@@ -95,7 +101,7 @@ if (!$title && !is_post() && query('isbn') !== '') {
         log_error('Open Library editions lookup failed', $ex);
         $errors['search_title'] = t('Open Library could not be reached. Please enter the details manually or try again later.');
     }
-} elseif (!$title && query('search') === '1') {
+} elseif (!$title && query('search') === '1' && $online) {
     if ($searchTitle === '') {
         $errors['search_title'] = t('Please enter a title.');
     } else {
@@ -103,9 +109,11 @@ if (!$title && !is_post() && query('isbn') !== '') {
             $results = $source === 'ol' ? openlibrary_search($searchTitle, $searchAuthor) : dnb_search($searchTitle, $searchAuthor);
         } catch (Throwable $ex) {
             log_error(($source === 'ol' ? 'Open Library' : 'DNB') . ' search failed', $ex);
-            $errors['search_title'] = $source === 'ol'
-                ? t('Open Library could not be reached. Please enter the details manually or try again later.')
-                : t('The German National Library could not be reached. Please try Open Library, or enter the details manually.');
+            $errors['search_title'] = match (true) {
+                $source === 'ol' => t('Open Library could not be reached. Please enter the details manually or try again later.'),
+                $useOl           => t('The German National Library could not be reached. Please try Open Library, or enter the details manually.'),
+                default          => t('The German National Library could not be reached. Please enter the details manually or try again later.'),
+            };
         }
     }
 }
@@ -131,7 +139,7 @@ if (is_post()) {
             set_title_cover($savedId, null);
         }
         $coverMissing = false;
-        if (post('fetch_cover') === '1' && $data['isbn'] !== '') {
+        if (post('fetch_cover') === '1' && $data['isbn'] !== '' && $online) {
             $cover = fetch_cover($data['isbn']);
             $cover ? set_title_cover($savedId, $cover) : $coverMissing = true;
         }
@@ -162,7 +170,9 @@ layout_header($title ? t('Edit: {title}', ['title' => title_label($title)]) : t(
 if ($step === 'isbn'): ?>
     <form method="get" class="card card-form">
         <input type="hidden" name="p" value="book_edit">
-        <?php form_section_start(t('Look up by ISBN'), t('Type or scan the ISBN – title, author, publisher and cover are fetched from the German National Library or Open Library.')); ?>
+        <?php form_section_start(t('Look up by ISBN'), $online
+            ? t('Type or scan the ISBN – title, author, publisher and cover are fetched online (sources: {sources}).', ['sources' => book_sources_label()])
+            : t('Type or scan the ISBN – the catalogue is checked for it. Looking up book data online is switched off in the settings.')); ?>
             <?php form_field('isbn', ['label' => t('ISBN'), 'type' => 'text', 'required' => true, 'span' => 12,
                 'help' => t('ISBN-10 or ISBN-13, with or without hyphens. A barcode scanner works too.')], $isbnInput, $errors['lookup_isbn'] ?? null); ?>
         <?php form_section_end(); ?>
@@ -173,17 +183,19 @@ if ($step === 'isbn'): ?>
         </div>
     </form>
 
+    <?php if ($online): ?>
     <form method="get" class="card card-form mt">
         <input type="hidden" name="p" value="book_edit">
         <input type="hidden" name="search" value="1">
         <?php form_section_start(t('Search by title'), t('For books without an ISBN at hand. Pick the matching edition from the results.')); ?>
             <?php form_field('search_title', ['label' => t('Title'), 'type' => 'text', 'required' => true, 'span' => 6], $searchTitle, $errors['search_title'] ?? null); ?>
-            <?php form_field('search_author', ['label' => t('Author'), 'type' => 'text', 'span' => 6, 'help' => t('Optional. Narrows down the results.')], $searchAuthor); ?>
+            <?php form_field('search_author', ['label' => t('Author'), 'type' => 'text', 'span' => 6], $searchAuthor); ?>
         <?php form_section_end(); ?>
         <div class="form-actions bar">
             <button type="submit" class="btn btn-primary"><?= icon('search') ?> <?= e(t('Look up')) ?></button>
         </div>
     </form>
+    <?php endif; ?>
 
     <?php if ($results !== null): ?>
         <section class="card mt" aria-labelledby="results-title">
@@ -191,7 +203,7 @@ if ($step === 'isbn'): ?>
             <?php if (!$results): ?>
                 <p class="muted"><?= e(t('Nothing found. Try a shorter title, or enter the book manually.')) ?></p>
             <?php endif; ?>
-            <?php if ($workId === ''): ?>
+            <?php if ($workId === '' && $useDnb && $useOl): ?>
                 <p class="small"><a href="<?= e(url('book_edit', ['search' => 1, 'search_title' => $searchTitle, 'search_author' => $searchAuthor] + ($source === 'ol' ? [] : ['source' => 'ol']))) ?>">
                     <?= e($source === 'ol' ? t('Search the German National Library instead') : t('Not the right book? Search Open Library instead (better for books from abroad)')) ?></a></p>
             <?php endif; ?>
@@ -232,7 +244,7 @@ if ($step === 'isbn'): ?>
     <?php if ($lookupNotice): ?><div class="alert alert-<?= e($lookupNotice[0]) ?>" role="status"><?= e($lookupNotice[1]) ?></div><?php endif; ?>
     <?php if ($errors): ?><div class="alert alert-error" role="alert"><?= e(t('Please correct the highlighted fields.')) ?></div><?php endif; ?>
 
-    <?php form_section_start(t('Book'), t('Bibliographic data. Shown in the catalogue.')); ?>
+    <?php form_section_start(t('Book')); ?>
         <?php foreach (['isbn', 'title', 'subtitle', 'authors'] as $key): ?>
             <?php form_field($key, $fields[$key], $data[$key] ?? '', $errors[$key] ?? null); ?>
         <?php endforeach; ?>
@@ -244,22 +256,26 @@ if ($step === 'isbn'): ?>
         <?php endforeach; ?>
     <?php form_section_end(); ?>
 
-    <?php form_section_start(t('Cover'), t('Loaded from the German National Library or Open Library and stored on this server.')); ?>
+    <?php form_section_start(t('Cover'), $online
+        ? t('Loaded online (sources: {sources}) and stored on this server.', ['sources' => book_sources_label()])
+        : t('Loading covers online is switched off in the settings.')); ?>
         <div class="field span-12 cover-field">
             <?php if ($title): ?><?= book_cover($title) ?><?php endif; ?>
             <div>
+                <?php if ($online): ?>
                 <label class="checkbox"><input type="checkbox" name="fetch_cover" value="1"<?= $hasRemoteCover ? ' checked' : '' ?>>
                     <?= e($title && $title['cover'] ? t('Replace with the cover found online') : t('Load the cover')) ?></label>
+                <?php endif; ?>
                 <?php if ($title && $title['cover']): ?>
                     <label class="checkbox"><input type="checkbox" name="remove_cover" value="1"> <?= e(t('Remove cover')) ?></label>
                 <?php endif; ?>
-                <div class="help"><?= e(t('Needs an ISBN.')) ?></div>
+                <?php if ($online): ?><div class="help"><?= e(t('Needs an ISBN.')) ?></div><?php endif; ?>
             </div>
         </div>
     <?php form_section_end(); ?>
 
     <?php if (!$title): ?>
-        <?php form_section_start(t('Copies'), t('How many copies the library owns. Each copy gets its own inventory number.')); ?>
+        <?php form_section_start(t('Copies'), t('Each copy gets its own inventory number.')); ?>
             <?php form_field('copies', ['label' => t('Number of copies'), 'type' => 'number', 'required' => true, 'span' => 4], $copies, $errors['copies'] ?? null); ?>
         <?php form_section_end(); ?>
     <?php endif; ?>

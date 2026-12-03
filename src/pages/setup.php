@@ -55,7 +55,7 @@ if (is_post() && $setupReady) {
         $db->exec('COMMIT');
         unset($_SESSION['lang']);
         flash('success', t('Setup complete. Please sign in – a login code will be sent to your e-mail address.'));
-        redirect('login');
+        redirect('login', ['mode' => 'password']);
     }
 }
 

@@ -87,22 +87,18 @@ if (is_post()) {
             break;
         case 'delete_copy':
             $copy = find_copy((int)post('copy_id'));
-            $st = db()->prepare('SELECT 1 FROM loans WHERE copy_id = ? AND ' . OPEN_LOAN_SQL);
-            $st->execute([$copy['id'] ?? 0]);
-            if (!$copy || (int)$copy['title_id'] !== $id || $st->fetchColumn()) {
+            if (!$copy || (int)$copy['title_id'] !== $id || !delete_copy($copy)) {
                 flash('error', t('Copies that are reserved or lent cannot be removed.'));
                 break;
             }
-            db()->prepare('DELETE FROM copies WHERE id = ?')->execute([$copy['id']]);
             audit('copy.deleted', 'book', $id, title_label($title), ['copies' => $copy['inventory_no']]);
             flash('success', t('Copy no. {no} removed.', ['no' => $copy['inventory_no']]));
             break;
         case 'delete_title':
-            if (title_open_loans($id) > 0) {
+            if (!delete_title($title)) {
                 flash('error', t('This book still has reserved or lent copies. Close those loans first.'));
                 break;
             }
-            delete_title($title);
             flash('success', t('Book "{title}" deleted.', ['title' => title_label($title)]));
             redirect('books');
     }
@@ -129,7 +125,7 @@ if ($me) {
 // For lending at the counter
 $borrowers = $admin && $available ? db()->query("SELECT id, member_no, first_name, last_name FROM members
     WHERE deleted_at IS NULL AND anonymised_at IS NULL AND status != 'former'
-    ORDER BY last_name COLLATE NOCASE, first_name COLLATE NOCASE")->fetchAll() : [];
+    ORDER BY last_name COLLATE ALPHA, first_name COLLATE ALPHA")->fetchAll() : [];
 
 $history = [];
 if ($staff) {

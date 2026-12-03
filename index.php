@@ -29,7 +29,7 @@ if (!in_array($page, $public, true)) {
         }
         redirect(home_page());
     }
-    run_maintenance();
+    schedule_maintenance(); // housekeeping, after this page has been sent
 }
 
 if (is_post()) {

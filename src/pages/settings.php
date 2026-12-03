@@ -14,12 +14,9 @@ if (is_post()) {
         if ($name === '' || mb_strlen($name) > 120) {
             $errors['club_name'] = t('Please enter a name for the library (max. 120 characters).');
         }
+        // Any colour works: accent_colors() uses it at a fixed lightness, so text stays readable
         if (!preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
             $errors['primary_color'] = t('Invalid colour.');
-        } elseif (($ratio = contrast_ratio($color, '#ffffff')) < 4.5) {
-            // Buttons use white text on the accent colour – keep it readable (WCAG AA)
-            $errors['primary_color'] = t('This colour is too light: white text on it has a contrast of only {ratio}:1 (at least 4.5:1 is required). Please choose a darker colour.',
-                ['ratio' => number_format($ratio, 1)]);
         }
         if (!isset(LANGUAGES[$language])) {
             $errors['language'] = t('Invalid selection.');
@@ -44,10 +41,17 @@ if (is_post()) {
         }
 
         if (!$errors) {
+            $sources = [];
+            foreach (array_keys(BOOK_SOURCES) as $key) {
+                $sources['source_' . $key] = post('source_' . $key) === '1' ? '1' : '0';
+            }
             $new = ['club_name' => $name, 'primary_color' => strtolower($color), 'language' => $language, 'retention_years' => $retention]
-                 + array_map(fn($v) => (string)(int)$v, $lending);
-            $old = array_map(fn($k) => isset(LENDING_SETTINGS[$k]) ? (string)lending_setting($k) : setting($k, $k === 'retention_years' ? '2' : ''),
-                array_combine(array_keys($new), array_keys($new)));
+                 + array_map(fn($v) => (string)(int)$v, $lending) + $sources;
+            $old = array_map(fn($k) => match (true) {
+                isset(LENDING_SETTINGS[$k])  => (string)lending_setting($k),
+                str_starts_with($k, 'source_') => book_source_enabled(substr($k, 7)) ? '1' : '0',
+                default                      => setting($k, $k === 'retention_years' ? '2' : ''),
+            }, array_combine(array_keys($new), array_keys($new)));
             $oldLogo = setting('logo');
             foreach ($new as $key => $value) {
                 set_setting($key, $value);
@@ -103,13 +107,13 @@ layout_header(t('Settings'), 'settings');
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="general">
 
-    <?php form_section_start(t('Library'), t('Name, language and accent colour.')); ?>
+    <?php form_section_start(t('Library')); ?>
         <?php form_field('club_name', ['label' => t('Library name'), 'type' => 'text', 'required' => true, 'span' => 12], $val('club_name'), $errors['club_name'] ?? null); ?>
         <?php form_field('language', ['label' => t('Language'), 'type' => 'select', 'options' => LANGUAGES, 'option_lang' => ['en' => 'en', 'de' => 'de'], 'required' => true, 'span' => 6], $val('language', lang()), $errors['language'] ?? null); ?>
         <?php form_field('primary_color', ['label' => t('Accent colour'), 'type' => 'color', 'span' => 6], $val('primary_color', DEFAULT_COLOR), $errors['primary_color'] ?? null); ?>
     <?php form_section_end(); ?>
 
-    <?php form_section_start(t('Lending'), t('Loan period, reservations and reminders.')); ?>
+    <?php form_section_start(t('Lending')); ?>
         <?php foreach (LENDING_SETTINGS as $key => [$default, $min, $max, $label]): ?>
             <?php form_field($key, ['label' => t($label), 'type' => 'number', 'span' => 6, 'required' => true,
                 'help' => match ($key) {
@@ -121,7 +125,18 @@ layout_header(t('Settings'), 'settings');
         <?php endforeach; ?>
     <?php form_section_end(); ?>
 
-    <?php form_section_start(t('Data protection'), t('How long data of former members is kept.')); ?>
+    <?php form_section_start(t('Book data'), t('Online services used to look up book data and covers when adding books. Only the ISBN or the searched title and author are sent to them.')); ?>
+        <fieldset class="field span-12">
+            <legend class="visually-hidden"><?= e(t('Book data services')) ?></legend>
+            <?php foreach (BOOK_SOURCES as $key => [$name, $desc]):
+                $on = is_post() ? post('source_' . $key) === '1' : book_source_enabled($key); ?>
+                <label class="checkbox"><input type="checkbox" name="source_<?= e($key) ?>" value="1" aria-describedby="source-<?= e($key) ?>-help"<?= $on ? ' checked' : '' ?>> <?= e(t($name)) ?></label>
+                <div class="help" id="source-<?= e($key) ?>-help"><?= e(t($desc)) ?></div>
+            <?php endforeach; ?>
+        </fieldset>
+    <?php form_section_end(); ?>
+
+    <?php form_section_start(t('Data protection')); ?>
         <?php form_field('retention_years', ['label' => t('Retention period'), 'type' => 'select', 'span' => 6,
             'options' => array_map('t', RETENTION_OPTIONS) ,
             'help' => t('After this time (counted from the exit date) former members are listed on the dashboard for anonymisation. Check legal retention periods, e.g. for tax records.')],

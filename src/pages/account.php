@@ -3,6 +3,31 @@ declare(strict_types=1);
 defined('APP_ROOT') || exit; // only via index.php – never called directly
 
 $me = current_user();
+
+// Member accounts: name and sign-in address come from the member record and only administrators change them (on the
+// member's page). Members have no password, so anyone using a member's session – e.g. "stay signed in" on a shared
+// computer – could otherwise move the account to their own address for good.
+if ($me['role'] === 'member') {
+    unset($_SESSION['email_change']);
+    if (is_post()) {
+        redirect('account');
+    }
+    layout_header(t('My account'), 'account');
+    ?>
+    <section class="card card-form" aria-labelledby="account-title">
+        <h2 id="account-title"><?= e(t('Account')) ?></h2>
+        <dl class="info-list">
+            <dt><?= e(t('Name')) ?></dt><dd><?= e($me['name']) ?></dd>
+            <dt><?= e(t('E-mail')) ?></dt><dd><?= e($me['email']) ?></dd>
+        </dl>
+        <p class="muted small"><?= e(t('You sign in with this e-mail address. Your name and e-mail address are managed by the library – to change them, please contact the library.')) ?></p>
+    </section>
+    <?php
+    layout_footer();
+    return;
+}
+
+// Staff accounts: the current password is required to save; a new e-mail address must be confirmed
 $errors = [];
 $codeError = null;
 $v = ['name' => $me['name'], 'email' => $me['email']];
@@ -38,10 +63,6 @@ if (is_post()) {
                 flash('error', t('This e-mail is already used by another account.'));
             } else {
                 db()->prepare('UPDATE users SET email = ? WHERE id = ?')->execute([$pending['email'], $me['id']]);
-                // Member accounts: the member record keeps the same address (staff accounts keep their own)
-                if ($me['role'] === 'member' && $me['member_id']) {
-                    db()->prepare('UPDATE members SET email = ?, updated_at = ? WHERE id = ?')->execute([$pending['email'], now(), $me['member_id']]);
-                }
                 flash('success', t('Your e-mail address has been changed to {email}.', ['email' => $pending['email']]));
             }
             redirect('account');
@@ -151,7 +172,7 @@ layout_header(t('My account'), 'account');
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="save">
 
-    <?php form_section_start(t('Account'), t('Your name and the address for login codes. A new address must be confirmed with a code sent to it.')); ?>
+    <?php form_section_start(t('Account'), t('A new address must be confirmed with a code sent to it.')); ?>
         <?php form_field('name', ['label' => t('Name'), 'type' => 'text', 'required' => true], $v['name'], $errors['name'] ?? null); ?>
         <?php form_field('email', ['label' => t('E-mail'), 'type' => 'email', 'required' => true], $v['email'], $errors['email'] ?? null); ?>
     <?php form_section_end(); ?>
@@ -161,7 +182,7 @@ layout_header(t('My account'), 'account');
         <?php form_field('new_password_confirm', ['label' => t('Repeat new password'), 'type' => 'password'], ''); ?>
     <?php form_section_end(); ?>
 
-    <?php form_section_start(t('Confirmation'), t('Required to save changes.')); ?>
+    <?php form_section_start(t('Confirmation')); ?>
         <?php form_field('current_password', ['label' => t('Current password'), 'type' => 'password', 'required' => true], '', $errors['current_password'] ?? null); ?>
     <?php form_section_end(); ?>
 

@@ -25,8 +25,9 @@ if ($q !== '') {
 $where = [];
 $args = [];
 if ($q !== '') {
-    $where[] = '(t.title LIKE :q OR t.subtitle LIKE :q OR t.authors LIKE :q OR t.isbn LIKE :q OR t.publisher LIKE :q)';
-    $args[':q'] = '%' . $q . '%';
+    $where[] = '(' . implode(' OR ', array_map(fn($col) => "fold($col) LIKE :q ESCAPE '\\'",
+        ['t.title', 't.subtitle', 't.authors', 't.isbn', 't.publisher'])) . ')';
+    $args[':q'] = like_contains($q);
 }
 $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 $having = $availability === 'available' ? 'WHERE copies_available > 0' : '';
@@ -38,7 +39,7 @@ $total = (int)$st->fetchColumn();
 $pages = max(1, (int)ceil($total / BOOKS_PER_PAGE));
 $page = min($pages, max(1, (int)query('page')));
 
-$order = $sort === 'new' ? 'id DESC' : 'title COLLATE NOCASE, subtitle COLLATE NOCASE';
+$order = $sort === 'new' ? 'id DESC' : 'title COLLATE ALPHA, subtitle COLLATE ALPHA';
 $st = db()->prepare("$base ORDER BY $order LIMIT " . BOOKS_PER_PAGE . ' OFFSET ' . (($page - 1) * BOOKS_PER_PAGE));
 $st->execute($args);
 $titles = $st->fetchAll();

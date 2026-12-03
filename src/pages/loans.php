@@ -34,8 +34,9 @@ $where = match ($view) {
 };
 $args = $view === 'overdue' ? [':today' => $today] : [];
 if ($q !== '') {
-    $where[] = "(t.title LIKE :q OR t.authors LIKE :q OR c.inventory_no = :qexact OR (m.first_name || ' ' || m.last_name) LIKE :q OR m.member_no = :qexact)";
-    $args[':q'] = '%' . $q . '%';
+    $where[] = "(fold(t.title) LIKE :q ESCAPE '\\' OR fold(t.authors) LIKE :q ESCAPE '\\' OR c.inventory_no = :qexact
+                 OR fold(m.first_name || ' ' || m.last_name) LIKE :q ESCAPE '\\' OR m.member_no = :qexact)";
+    $args[':q'] = like_contains($q);
     $args[':qexact'] = $q;
 }
 $from = 'FROM loans l JOIN copies c ON c.id = l.copy_id JOIN titles t ON t.id = c.title_id LEFT JOIN members m ON m.id = l.member_id

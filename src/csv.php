@@ -267,6 +267,10 @@ function import_prepare(array $header, array $rows, string $mode): array
         }
         $input['status'] ??= 'active';
         [$data, $errors] = validate_member($input, $current ? (int)$current['id'] : null, false);
+        // A member account signs in with the member's address – it must not clash with another account
+        if ($current && !isset($errors['email']) && ($problem = member_account_email_problem((int)$current['id'], $data['email']))) {
+            $errors['email'] = $problem;
+        }
         if ($errors) {
             // In a file there is no field to point at, so name the column in each message
             $labels = array_map(fn($f) => $f['label'], member_fields());
@@ -302,11 +306,12 @@ function import_apply(array $plan): array
                 continue;
             }
             [$data, $errors] = validate_member(($u['file'] ?? []) + $current, $u['id'], false);
-            if ($errors) {
+            if ($errors || member_account_email_problem($u['id'], $data['email'])) {
                 $skipped++;
                 continue;
             }
             save_member($data, $u['id']);
+            sync_member_account($u['id']); // account address follows; former members lose their access
             $updated++;
         }
         foreach ($plan['create'] as $data) {

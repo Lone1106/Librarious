@@ -54,10 +54,7 @@ if (is_post()) {
     if (!$errors && !$duplicates) {
         try {
             $savedId = save_member($data, $member ? $id : null);
-            sync_member_account($savedId);
-            if ($data['status'] === 'former' && member_account($savedId)) {
-                revoke_member_access(find_member($savedId)); // former members can't borrow any more
-            }
+            sync_member_account($savedId); // account address follows; former members lose their access
             $label = $data['first_name'] . ' ' . $data['last_name'];
             // IBAN is logged as added/changed/removed only – never with its value
             $plainFields = array_keys(array_filter($fields, fn($f) => empty($f['sensitive'])));

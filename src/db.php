@@ -11,10 +11,17 @@ function db(): PDO
     if (!is_dir(DATA_DIR) && !mkdir(DATA_DIR, 0775, true) && !is_dir(DATA_DIR)) {
         throw new RuntimeException('Cannot create data directory: ' . DATA_DIR);
     }
-    $pdo = new PDO('sqlite:' . DATA_DIR . '/librarious.sqlite', null, null, [
-        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
+    $dsn = 'sqlite:' . DATA_DIR . '/librarious.sqlite';
+    $options = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC];
+    // PHP 8.4+ has a SQLite-specific class (its createFunction() replaces PDO::sqliteCreateFunction())
+    $pdo = class_exists('Pdo\Sqlite') ? new Pdo\Sqlite($dsn, null, null, $options) : new PDO($dsn, null, null, $options);
+    // fold(): lower case for every alphabet – SQLite's own LIKE and lower() only know A–Z, so "über" wouldn't find "Über"
+    $fold = static fn(mixed $s): ?string => $s === null ? null : mb_strtolower((string)$s);
+    $pdo instanceof Pdo\Sqlite ? $pdo->createFunction('fold', $fold, 1) : $pdo->sqliteCreateFunction('fold', $fold, 1);
+    // ALPHA: alphabetical order with umlauts next to their base letter (compare_alphabetically() in helpers.php).
+    // Only used in queries, never in the schema – the database stays readable by any SQLite tool.
+    $pdo instanceof Pdo\Sqlite ? $pdo->createCollation('ALPHA', 'compare_alphabetically')
+                               : $pdo->sqliteCreateCollation('ALPHA', 'compare_alphabetically');
     $pdo->exec('PRAGMA foreign_keys = ON');
     $pdo->exec('PRAGMA busy_timeout = 5000');
     // Overwrite deleted content with zeros – otherwise erased member data stays readable in the database file
@@ -182,6 +189,27 @@ function db_migrate(PDO $pdo): void
                 token_hash  TEXT    NOT NULL UNIQUE,
                 expires_at  INTEGER NOT NULL
             );
+        SQL,
+
+        // Members sign in with an e-mail code only (no password); "stay signed in" tokens for member accounts
+        7 => <<<'SQL'
+            UPDATE users SET password_hash = '' WHERE role = 'member';
+            DROP TABLE password_tokens;
+            CREATE TABLE remember_tokens (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token_hash  TEXT    NOT NULL UNIQUE,
+                expires_at  INTEGER NOT NULL
+            );
+        SQL,
+
+        // Change log: the member behind a member account's own entries (sign-ins, reservations), so the member's name
+        // can be removed from them when the member is anonymised or deleted – the account itself is gone by then
+        8 => <<<'SQL'
+            ALTER TABLE audit_log ADD COLUMN user_member_id INTEGER;
+            UPDATE audit_log SET user_member_id = (SELECT u.member_id FROM users u WHERE u.id = audit_log.user_id)
+             WHERE user_id IN (SELECT id FROM users WHERE role = 'member' AND member_id IS NOT NULL);
+            CREATE INDEX idx_audit_user_member ON audit_log (user_member_id) WHERE user_member_id IS NOT NULL;
         SQL,
     ];
 

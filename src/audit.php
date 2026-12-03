@@ -56,10 +56,22 @@ function audit(string $action, ?string $entityType = null, ?int $entityId = null
                array $details = [], ?array $user = null): void
 {
     $user ??= current_user();
-    db()->prepare('INSERT INTO audit_log (created_at, user_id, user_name, action, entity_type, entity_id, entity_label, details)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        ->execute([now(), $user['id'] ?? null, $user['name'] ?? 'System', $action, $entityType, $entityId, $entityLabel,
+    // Entries a member makes with their own account are tied to the member, see audit_scrub_member()
+    $userMemberId = ($user['role'] ?? '') === 'member' ? ($user['member_id'] ?? null) : null;
+    db()->prepare('INSERT INTO audit_log (created_at, user_id, user_name, user_member_id, action, entity_type, entity_id, entity_label, details)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([now(), $user['id'] ?? null, $user['name'] ?? 'System', $userMemberId, $action, $entityType, $entityId, $entityLabel,
                    $details ? json_encode($details, JSON_UNESCAPED_UNICODE) : null]);
+}
+
+/** Who made an entry: the user's name, "System", or a placeholder once the member's personal data was removed. */
+function audit_user_label(array $entry): string
+{
+    return match ($entry['user_name']) {
+        null     => t('Anonymised member'),
+        'System' => t('System'),
+        default  => (string)$entry['user_name'],
+    };
 }
 
 /**
@@ -91,10 +103,17 @@ function audit_diff(array $old, array $new, array $fields): array
     return $diff;
 }
 
-/** Remove personal data about a member from the log (after permanent deletion or anonymisation). */
+/**
+ * Remove personal data about a member from the log (after permanent deletion or anonymisation): entries about the
+ * member, and the member's name on entries they made with their own account (sign-ins, reservations, cancellations).
+ */
 function audit_scrub_member(int $memberId): void
 {
     db()->prepare("UPDATE audit_log SET entity_label = NULL, details = NULL WHERE entity_type = 'member' AND entity_id = ?")
+        ->execute([$memberId]);
+    db()->prepare("UPDATE audit_log SET user_name = NULL,
+                       entity_label = CASE WHEN entity_type = 'user' THEN NULL ELSE entity_label END
+                   WHERE user_member_id = ?")
         ->execute([$memberId]);
 }
 
@@ -125,6 +144,7 @@ function audit_details(array $entry): array
         'account' => t('Account'),
         'club_name' => t('Library name'), 'language' => t('Language'), 'primary_color' => t('Accent colour'),
         'logo' => t('Logo'), 'retention_years' => t('Retention period'), 'role' => t('Role'),
+        'source_dnb' => t('German National Library'), 'source_openlibrary' => t('Open Library'),
         'created' => t('Added'), 'updated' => t('Updated'), 'skipped' => t('Skipped'), 'count' => t('Members'),
     ];
     $short = fn(string $v) => $v === '' ? '–' : (mb_strlen($v) > 60 ? mb_substr($v, 0, 60) . '…' : $v);
@@ -149,6 +169,7 @@ function audit_value(string $key, string $value): string
         'status' => $value === '' ? '' : status_label($value),
         'due_at', 'pickup_until' => format_date($value),
         'role'   => $value === '' ? '' : role_label($value),
+        'source_dnb', 'source_openlibrary' => $value === '1' ? t('on') : t('off'),
         'iban'   => match ($value) { 'added' => t('added'), 'changed' => t('changed'), 'removed' => t('removed'), default => '•••' },
         default  => $value,
     };

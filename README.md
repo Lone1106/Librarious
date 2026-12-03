@@ -21,11 +21,13 @@ files via FTP and you're done.
   extend; configurable loan period, pickup period and limit per member; overdue list
 - **Automatic e-mails:** reservation confirmation, reminder before the due date, overdue notice; reservations that are
   not picked up expire
-- **Member accounts:** administrators invite members from their page – the member gets a link to choose a password
-  and then sees the catalogue, can reserve, cancel and see their loans. Staff accounts can be linked to a member too.
+- **Member accounts:** administrators invite members from their page. Members sign in with their e-mail address and a
+  code sent to it – no password – and can stay signed in on their device for 30 days. They see the catalogue, can
+  reserve, cancel and see their loans. Their name and e-mail address are changed by administrators only, on the
+  member's page. Staff accounts can be linked to a member too.
 - **Members:** create, edit, search, filter, sort; auto-assigned member numbers; exit date; privacy policy consent date
 - **CSV import & export** (Excel-compatible, preview with row-by-row validation before anything is saved)
-- **Login with 2FA** via e-mail code · roles **Administrator**, **Read-only** (staff) and **Member**
+- **Staff login with 2FA** (password + e-mail code) · roles **Administrator**, **Read-only** (staff) and **Member**
 - **GDPR helpers:** recycle bin (30 days), retention period with anonymisation of former members, change log
 - **Duplicate warning**, **backup download**, dashboard with statistics
 - **English / German**, dark mode, library name/logo/accent colour via the settings, accessible (WCAG 2.2 AA)
@@ -49,19 +51,23 @@ files via FTP and you're done.
 | `setup_password` | Required for the initial setup (min. 10 characters) – can be removed afterwards |
 | `force_https` | Redirect to HTTPS (recommended) |
 | `data_dir` | Folder for database, encryption key, sessions and logs – ideally outside the web root (default: `data/`) |
-| `client_ip_header` | Only behind a proxy/CDN: header with the visitor's IP, e.g. `CF-Connecting-IP` (for the sign-in limits) |
+| `client_ip_header` | Only behind a proxy/CDN: header with the visitor's IP, e.g. `CF-Connecting-IP` (for the sign-in limits; also makes the proxy's `X-Forwarded-Proto` count) |
 | `mail.transport` | `mail` (PHP mail()) or `smtp` with `mail.smtp.host/port/encryption/username/password` |
-| `base_url` | Public address for links in invitation e-mails, e.g. `https://library.example.org` (default: taken from the request) |
+| `mail.smtp.timeout` | Optional: seconds to wait for the SMTP server before giving up (default: 15) |
+| `base_url` | Public address, e.g. `https://library.example.org` – for links in e-mails, the HTTPS redirect and the default sender. Recommended (default: taken from the request) |
+| `timezone` | Time zone for due dates, reminders and the change log (default: `Europe/Berlin`) |
 | `mail.from`, `mail.from_name` | Sender (default: `noreply@<domain>` / library name) |
 
-Everything else (library name, logo, colour, language, loan period, pickup period, limit per member, reminders, retention period) is set in the app under *Settings*.
+Everything else (library name, logo, colour, language, loan period, pickup period, limit per member, reminders, retention period, book data services) is set in the app under *Settings*.
 
-## Open Library and privacy
+## Book data services and privacy
 
-Book data and covers are requested **by the server**, only when an administrator adds or edits a book, and the request
-contains nothing but the ISBN. Covers are stored in `uploads/covers/`, so visitors' browsers never contact Open Library.
+Book data and covers come from the German National Library (DNB) and Open Library. They are requested **by the server**,
+only when an administrator adds or edits a book, and the request contains nothing but the ISBN (or the title and author
+searched for). Covers are stored in `uploads/covers/`, so visitors' browsers never contact these services. Each service
+can be switched off under *Settings → Book data*; with both off, books are entered manually.
 Reading histories are personal data: returned loans are detached from the member after 365 days, and immediately when a
-member is anonymised.
+member is anonymised. Lending entries in the change log are deleted after 365 days as well.
 
 ## Local development
 
@@ -83,7 +89,9 @@ ddev launch -m               # Mailpit – login codes arrive here
   php -r 'echo password_hash("NewPassword123", PASSWORD_DEFAULT);'
   sqlite3 data/librarious.sqlite "UPDATE users SET password_hash='<hash>', role='admin', failed_logins=0, locked_until=NULL WHERE id=1; DELETE FROM login_throttle;"
   ```
-- **Security:** bcrypt passwords, e-mail 2FA, brute-force protection (per IP address and account), CSRF protection, strict Content-Security-Policy,
+- **Security:** bcrypt passwords, e-mail 2FA, brute-force protection and limits for login-code e-mails (per IP address,
+  per account and in total – if members request more than 50 codes an hour, member sign-in pauses for an hour and the
+  error log says so; staff can still sign in), CSRF protection, strict Content-Security-Policy,
   prepared statements, safe uploads, no web access to `data/`, `src/` and `config.php`.
 
 ## Customising
