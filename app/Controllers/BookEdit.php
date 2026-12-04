@@ -200,7 +200,9 @@ class BookEdit extends BaseController
             return [$found, $notice, $cover];
         }
         if (! $sources) {
-            return [null, ['info', t('Looking up book data online is switched off in the settings. Please enter the details manually.')], false];
+            return [null, ['info', test_mode()
+                ? t('Looking up book data online is disabled in the test version. Please enter the details manually.')
+                : t('Looking up book data online is switched off in the settings. Please enter the details manually.')], false];
         }
 
         return [null, $unreachable === count($sources)

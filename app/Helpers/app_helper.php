@@ -149,6 +149,16 @@ function take_flashes(): array
 
 // ---------------------------------------------------------------- settings and branding
 
+/**
+ * A test version (.env: librarious.testMode): its sign-ins are public, so it can only be looked at – no changes
+ * (App\Filters\PageAccess, assets/js/testmode.js), no e-mails (App\Libraries\Mailer), no book data lookups
+ * (App\Libraries\BookData::sourceEnabled()).
+ */
+function test_mode(): bool
+{
+    return config('Librarious')->testMode;
+}
+
 /** A library setting (settings table), or $default if it is missing or empty. */
 function setting(string $key, string $default = ''): string
 {

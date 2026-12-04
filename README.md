@@ -75,9 +75,21 @@ A cron job makes them punctual:
 
 ### Test version
 
-Set `librarious.testMode = true` in `.env` (set it back to `false` – don't delete the line) for a copy others can try:
+Set `librarious.testMode = true` in `.env` (set it back to `false` – don't delete the line) for a public dummy of the app:
 no e-mails are sent – login codes and links appear on screen – and every page says it's a test version. Use test data
 only: anyone can sign in as any member.
+
+Because the demo sign-ins are public, a test version can only be looked at:
+
+- Nothing can be changed or deleted – books, members, loans, reservations, settings, users, the demo accounts
+  themselves. Every such form is disabled and says so; the server refuses them too. Signing in and out, the member
+  view and showing an IBAN still work.
+- Book data is not looked up online (DNB / Open Library), so nobody can use the copy to flood those services. Books
+  are found by ISBN in the catalogue only.
+- The hourly housekeeping leaves the data alone: no reservations expire, no reminders, nothing leaves the recycle bin,
+  no status changes. Only expired login codes, sign-in blocks and old log files are cleaned up.
+
+So fill the test copy with its data *before* setting `testMode = true` (or switch it off briefly to make changes).
 
 The sign-in pages then show the demo accounts below the form:
 

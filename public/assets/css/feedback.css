@@ -19,3 +19,7 @@
 .badge-honorary { background: var(--badge-honorary-bg); color: var(--badge-honorary-text); }
 .badge-former   { background: var(--badge-former-bg);   color: var(--badge-former-text); }
 .badge-warn     { background: var(--badge-warn-bg);     color: var(--badge-warn-text); }
+
+/* Test version: next to every disabled form (assets/js/testmode.js) */
+.test-mode-note { flex-basis: 100%; grid-column: 1 / -1; margin: .5rem 0; font-size: .85rem; color: var(--muted); }
+.test-mode-note::before { content: "🔒 "; }

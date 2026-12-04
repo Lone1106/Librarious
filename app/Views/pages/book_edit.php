@@ -38,7 +38,9 @@ use App\Libraries\BookData;
     <form method="get" action="<?= esc(page_url('book_edit')) ?>" class="card card-form">
         <?= form_section_start(t('Look up by ISBN'), $online
             ? t('Type or scan the ISBN – title, author, publisher and cover are fetched online (sources: {sources}).', ['sources' => BookData::sourcesLabel()])
-            : t('Type or scan the ISBN – the catalogue is checked for it. Looking up book data online is switched off in the settings.')) ?>
+            : (test_mode()
+                ? t('Type or scan the ISBN – the catalogue is checked for it. Looking up book data online is disabled in the test version.')
+                : t('Type or scan the ISBN – the catalogue is checked for it. Looking up book data online is switched off in the settings.'))) ?>
             <?php // Scan button inside the field – scans the barcode with the camera (assets/js/scan.js shows it on phones and tablets with a camera) ?>
             <?= form_field('isbn', ['label' => t('ISBN'), 'type' => 'text', 'required' => true, 'span' => 12,
                 'help'  => t('ISBN-10 or ISBN-13, with or without hyphens. A barcode scanner works too.'),
@@ -138,7 +140,7 @@ use App\Libraries\BookData;
 
     <?= form_section_start(t('Cover'), $online
         ? t('Loaded online (sources: {sources}) and stored on this server.', ['sources' => BookData::sourcesLabel()])
-        : t('Loading covers online is switched off in the settings.')) ?>
+        : (test_mode() ? t('Loading covers online is disabled in the test version.') : t('Loading covers online is switched off in the settings.'))) ?>
         <div class="field span-12 cover-field">
             <?php if ($book): ?><?= book_cover($book) ?><?php endif; ?>
             <div>

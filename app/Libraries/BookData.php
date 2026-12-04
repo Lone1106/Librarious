@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use Config\Librarious;
 use DOMDocument;
 use DOMNode;
 use DOMXPath;
@@ -36,10 +37,13 @@ final class BookData
         'gre' => 'Greek', 'lat' => 'Latin', 'jpn' => 'Japanese', 'chi' => 'Chinese', 'ara' => 'Arabic',
     ];
 
-    /** Is the book data service $key (see SOURCES) switched on? Both are on unless switched off under Settings. */
+    /**
+     * Is the book data service $key (see SOURCES) switched on? Both are on unless switched off under Settings. A test
+     * version (librarious.testMode) never contacts them: its sign-ins are public, so anyone could use it to flood them.
+     */
     public static function sourceEnabled(string $key): bool
     {
-        return setting('source_' . $key, '1') === '1';
+        return ! config(Librarious::class)->testMode && setting('source_' . $key, '1') === '1';
     }
 
     /** Keys of the switched-on book data services, in order of preference. */

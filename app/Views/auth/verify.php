@@ -22,7 +22,7 @@ use App\Libraries\Auth;
     <div class="alert alert-info">DDEV: <code>ddev launch -m</code> → Mailpit</div>
 <?php endif; ?>
 <?php if ($error): ?><div class="alert alert-error" role="alert" id="code-error"><?= esc($error) ?></div><?php endif; ?>
-<form method="post" class="stack">
+<form method="post" data-test-allowed class="stack">
     <?= csrf_field() ?>
     <div class="field">
         <label for="code"><?= esc(t('Login code')) ?></label>
@@ -41,7 +41,7 @@ use App\Libraries\Auth;
     <p class="muted small mt"><?= esc(t('No code? Check the address and your spam folder. Your e-mail address must be registered with the library – ask the library to invite you.')) ?></p>
 <?php endif; ?>
 <div class="row-between small mt">
-    <form method="post">
+    <form method="post" data-test-allowed>
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="resend">
         <button type="submit" class="link-button"><?= esc(t('Send new code')) ?></button>

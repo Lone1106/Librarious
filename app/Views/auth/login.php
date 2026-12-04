@@ -11,7 +11,7 @@
     <p class="muted"><?= esc(t('Enter your e-mail address. We will send you a code to sign in – no password needed.')) ?></p>
 <?php endif; ?>
 <?php if ($error): ?><div class="alert alert-error" role="alert"><?= esc($error) ?></div><?php endif; ?>
-<form method="post" class="stack" action="<?= esc($staff ? url('login', ['mode' => 'password']) : url('login')) ?>">
+<form method="post" data-test-allowed class="stack" action="<?= esc($staff ? url('login', ['mode' => 'password']) : url('login')) ?>">
     <?= csrf_field() ?>
     <div class="field">
         <label for="email"><?= esc(t('E-mail')) ?></label>

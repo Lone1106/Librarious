@@ -24,7 +24,7 @@
             </a>
         <?php endif; ?>
         <?php if ($preview): ?>
-            <form method="post" action="<?= esc(url('member_preview')) ?>" class="user-menu-back">
+            <form method="post" data-test-allowed action="<?= esc(url('member_preview')) ?>" class="user-menu-back">
                 <?= csrf_field() ?>
                 <input type="hidden" name="off" value="1">
                 <button type="submit" class="user-menu-signout"><?= icon('dashboard') ?><span><?= esc(t('Back to administration')) ?></span></button>
@@ -32,7 +32,7 @@
         <?php else: ?>
             <a href="<?= esc(url('account')) ?>"<?= $active === 'account' ? ' aria-current="page"' : '' ?>><?= icon('account') ?><span><?= esc(t('My account')) ?></span></a>
         <?php endif; ?>
-        <form method="post" action="<?= esc(url('logout')) ?>">
+        <form method="post" data-test-allowed action="<?= esc(url('logout')) ?>">
             <?= csrf_field() ?>
             <button type="submit" class="user-menu-signout"><?= icon('logout') ?><span><?= esc(t('Sign out')) ?></span></button>
         </form>

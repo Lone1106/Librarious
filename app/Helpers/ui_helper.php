@@ -182,7 +182,7 @@ function member_view_banner(): string
         return '';
     }
 
-    return '<form method="post" action="' . esc(url('member_preview')) . '" class="member-view-bar" role="note">' . csrf_field()
+    return '<form method="post" data-test-allowed action="' . esc(url('member_preview')) . '" class="member-view-bar" role="note">' . csrf_field()
         . '<input type="hidden" name="off" value="1"><span>' . icon('member_preview') . esc(t('You are seeing the member view.')) . '</span>'
         . '<button type="submit" class="btn btn-sm">' . esc(t('Back to administration')) . '</button></form>';
 }
@@ -190,12 +190,12 @@ function member_view_banner(): string
 /** The notice on every page of a test version (.env: librarious.testMode). */
 function test_banner(): string
 {
-    if (! config('Librarious')->testMode) {
+    if (! test_mode()) {
         return '';
     }
 
     return '<div class="alert alert-warning" role="note"><strong>' . esc(t('Test version')) . '</strong> – '
-        . esc(t('No e-mails are sent – codes and links appear here instead. Only use test data.')) . '</div>';
+        . esc(t('Look around as you like: nothing can be changed or deleted, and no book data is looked up online. No e-mails are sent – login codes appear here instead.')) . '</div>';
 }
 
 /** The flash messages waiting in the session. Errors interrupt screen readers (alert), the rest is announced politely. */

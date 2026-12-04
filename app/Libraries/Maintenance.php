@@ -20,6 +20,8 @@ use Throwable;
  * user's page has been sent, so nobody waits for its e-mails.
  * With a cron job (php spark librarious:maintenance, or bin/cron.php) it runs on time even when nobody visits – the visits
  * then rarely find anything left to do.
+ * A test version (librarious.testMode – a public dummy) keeps its data as it is: only the technical clean-up runs
+ * (login codes, sign-in blocks, log files), nothing that changes members, loans, the recycle bin or the change log.
  */
 final class Maintenance
 {
@@ -71,6 +73,11 @@ final class Maintenance
             || ! model(SettingModel::class)->claimMaintenance(time(), $gap)) {
             return false;
         }
+        if (test_mode()) {
+            self::cleanupTechnical();
+
+            return true;
+        }
         $system   = ['id' => null, 'name' => 'System'];
         $members  = model(MemberModel::class);
         $accounts = new MemberAccounts();
@@ -91,20 +98,26 @@ final class Maintenance
             $members->purge($m, $system);
         }
 
-        // 3. Old change log entries, expired login codes, "stay signed in" tokens and sign-in blocks
+        // 3. Old change log entries
         model(AuditModel::class)->cleanup();
-        model(LoginCodeModel::class)->deleteExpired();
-        model(RememberTokenModel::class)->deleteExpired();
-        model(ThrottleModel::class)->cleanup(Auth::THROTTLE_DAY);
 
         // 4. Lending: expired reservations, reminders, overdue notices, old history
         model(LoanModel::class)->maintenance($system);
 
-        // 5. Old error log files and backup copies left behind
-        self::cleanupLogs();
-        self::cleanupBackups();
+        // 5. Expired login codes, "stay signed in" tokens, sign-in blocks, old log files, backup copies left behind
+        self::cleanupTechnical();
 
         return true;
+    }
+
+    /** The clean-up that touches no library data – also in a test version. */
+    private static function cleanupTechnical(): void
+    {
+        model(LoginCodeModel::class)->deleteExpired();
+        model(RememberTokenModel::class)->deleteExpired();
+        model(ThrottleModel::class)->cleanup(Auth::THROTTLE_DAY);
+        self::cleanupLogs();
+        self::cleanupBackups();
     }
 
     /** Delete log files older than LOG_KEEP_MONTHS. */

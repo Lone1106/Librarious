@@ -41,6 +41,9 @@ use App\Models\MemberModel;
     <?= form_section_start(t('Book data'), t('Online services used to look up book data and covers when adding books. Only the ISBN or the searched title and author are sent to them.')) ?>
         <fieldset class="field span-12">
             <legend class="visually-hidden"><?= esc(t('Book data services')) ?></legend>
+            <?php if (test_mode()): ?>
+                <p class="alert alert-info"><?= esc(t('Disabled in the test version – no book data is looked up online.')) ?></p>
+            <?php endif; ?>
             <?php foreach (BookData::SOURCES as $key => [$name, $desc]):
                 $on = $values['source_' . $key] === '1'; ?>
                 <label class="checkbox"><input type="checkbox" name="source_<?= esc($key) ?>" value="1" aria-describedby="source-<?= esc($key) ?>-help"<?= $on ? ' checked' : '' ?>> <?= esc(t($name)) ?></label>

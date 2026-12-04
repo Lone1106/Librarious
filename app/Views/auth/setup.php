@@ -22,7 +22,7 @@ use App\Libraries\Auth;
     </div>
 <?php else: ?>
 <p class="muted"><?= esc(t('Set up the library and the first administrator account. Sign-in requires a code sent by e-mail, so make sure the address is reachable.')) ?></p>
-<form method="post" class="stack">
+<form method="post" data-test-allowed class="stack">
     <?= csrf_field() ?>
     <?= form_field('setup_password', ['label' => t('Setup password'), 'type' => 'password', 'required' => true,
         'help' => t('As entered in .env on the server.')], '', $errors['setup_password'] ?? null) ?>
