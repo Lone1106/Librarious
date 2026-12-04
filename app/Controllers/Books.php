@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Libraries\BookData;
+use App\Models\GenreModel;
+use App\Models\LoanModel;
+use App\Models\TitleModel;
+
+/** Catalogue: all titles with availability. Staff get a grid with filters, members the reader front end. */
+class Books extends BaseController
+{
+    private const PER_PAGE = 24;
+
+    public function index()
+    {
+        $titles       = model(TitleModel::class);
+        $q            = mb_substr(query('q'), 0, 100);
+        $availability = query('availability') === 'available' ? 'available' : '';
+        $sort         = query('sort') === 'new' ? 'new' : 'title';
+        $genre        = mb_substr(query('genre'), 0, 60);
+
+        // Scanned or typed an ISBN / inventory number → go straight to the book
+        if ($q !== '') {
+            $hits = $titles->idsByCode(BookData::normalizeIsbn($q) ?? '', $q);
+            if (count($hits) === 1) {
+                return $this->redirectTo('book', ['id' => $hits[0]]);
+            }
+        }
+
+        $catalogue = $titles->catalogue($q, $genre, $availability === 'available');
+        $total     = $catalogue->countAllResults(false);
+        $pages  = max(1, (int) ceil($total / self::PER_PAGE));
+        $page   = min($pages, max(1, (int) query('page')));
+        $data   = [
+            'q'            => $q,
+            'availability' => $availability,
+            'sort'         => $sort,
+            'genre'        => $genre,
+            'genres'       => $titles->genresInUse(), // genre => number of titles
+            'total'        => $total,
+            'titles'       => $titles->cataloguePage($catalogue, $sort === 'new', self::PER_PAGE, ($page - 1) * self::PER_PAGE),
+            'filterParams' => array_filter(['q' => $q, 'genre' => $genre, 'availability' => $availability, 'sort' => $sort === 'new' ? 'new' : '']),
+            'active'       => 'books',
+            'pagination'   => service('pager')->makeLinks($page, self::PER_PAGE, $total, 'librarious'),
+        ];
+
+        if (! reader_mode()) {
+            return view('pages/books', $data + ['title' => t('Books'), 'admin' => $this->auth->isAdmin()]);
+        }
+
+        // Member accounts: search results, or the start page with shelves
+        if ($data['filterParams'] || query('page') !== '') {
+            // Filter pills change one filter and keep the others; page=1 keeps the results view when no filter is left
+            $link = static fn (string $key, string $value) => url('books', array_filter([$key => $value] + $data['filterParams']) + ['page' => '1']);
+
+            return view('reader/results', $data + [
+                'pills' => [
+                    [t('Availability'), [[t('All books'), $link('availability', ''), ! $availability], [t('Available now'), $link('availability', 'available'), (bool) $availability]]],
+                    [t('Sort by'), [[t('A–Z'), $link('sort', ''), $sort !== 'new'], [t('Newest first'), $link('sort', 'new'), $sort === 'new']]],
+                ],
+                'removeGenre' => $genre !== '' && $q !== '' ? $link('genre', '') : '',
+                'title'       => match (true) {
+                    $q !== ''            => t('Results for "{q}"', ['q' => $q]),
+                    $genre !== ''        => $genre,
+                    $availability !== '' => t('Available now'),
+                    $sort === 'new'      => t('New in the library'),
+                    default              => t('All books'),
+                },
+            ]);
+        }
+        $me = $this->auth->member();
+
+        return view('reader/discover', $data + [
+            'title'        => t('Discover'),
+            'showHeading'  => false,
+            'mine'         => $me ? model(LoanModel::class)->memberLoans((int) $me['id'], true) : [],
+            'featured'     => model(GenreModel::class)->featuredTiles(), // chosen under Settings → Genres, with icon and colour
+            'newest'       => $titles->newest(SHELF_MAX),
+            'availableNow' => $titles->availableRandom(SHELF_MAX),
+            'firstName'    => trim(explode(' ', (string) ($this->auth->user()['name'] ?? ''))[0]),
+        ]);
+    }
+}

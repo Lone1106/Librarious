@@ -1,0 +1,77 @@
+/* =====================================================================
+   Design tokens – LIGHT theme (default).
+   All colours used anywhere in the CSS are defined here.
+   To restyle the app, change values here (and in tokens-dark.css).
+   ===================================================================== */
+:root {
+    color-scheme: light;
+    --primary: #b5412e;          /* Librarious brick red – replaced by the accent colour setting */
+    --radius: 10px;
+    --tint-text: 62%;            /* genre tiles: share of the genre colour in their text, the rest is --text */
+    --font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+    /* Surfaces */
+    --bg: #f3f0e8; /* page background */
+    --surface: #fdfcf9; /* cards, sidebar */
+    --surface-2: #f8f6f0; /* table headers, action bars, dropzone */
+    --surface-hover: #efebe2; /* hover background for buttons/rows */
+    --control-bg: #fffefb; /* inputs, selects */
+    --code-bg: #ebe7dd;
+
+    /* Text */
+    --text: #1b211e; /* main text */
+    --text-soft: #3a423e; /* menu items */
+    --muted: #5c6560; /* secondary text (≥ 4.5:1 on --bg and --surface) */
+    --placeholder: #6b736e;
+
+    /* Lines */
+    --border: #e2ddd2; /* dividers, card borders */
+    --control-border: #80867f; /* input/button borders (≥ 3:1, WCAG 1.4.11) */
+    --control-border-hover: #5c6560;
+
+    /* Accent: --primary and --primary-dark-theme are set on <html> from the accent colour setting (accent_colors() in
+       src/settings.php, always at the same lightness – readable with white text on it and as text on the backgrounds).
+       Colours derived from them must be declared on :root (= <html>), so they follow the setting. */
+    --primary-dark-theme: color-mix(in srgb, var(--primary) 60%, #fff);
+    --primary-text: var(--primary); /* links and accent text */
+    --primary-soft: color-mix(in srgb, var(--primary) 10%, transparent); /* active menu item */
+    --primary-ring: color-mix(in srgb, var(--primary) 15%, transparent); /* soft glow around focused inputs */
+
+    /* Status colours */
+    --danger: #dc2626;
+    --danger-text: #b91c1c;
+    --danger-soft: #fef2f2;
+    --danger-border: #e88d8d;
+    --success: #16a34a;
+    --alert-success-bg: #f0fdf4;
+    --alert-success-border: #bbf7d0;
+    --alert-success-text: #166534;
+    --alert-error-bg: #fef2f2;
+    --alert-error-border: #fecaca;
+    --alert-error-text: #991b1b;
+    --alert-warning-bg: #fffbeb;
+    --alert-warning-border: #fde68a;
+    --alert-warning-text: #92400e;
+    --alert-info-bg: #eff6ff;
+    --alert-info-border: #bfdbfe;
+    --alert-info-text: #1e40af;
+    --badge-bg: #ebe7dd;
+    --badge-text: #3a423e;
+    --badge-active-bg: #dcfce7;
+    --badge-active-text: #166534;
+    --badge-passive-bg: #e0f2fe;
+    --badge-passive-text: #075985;
+    --badge-honorary-bg: #fef3c7;
+    --badge-honorary-text: #92400e;
+    --badge-former-bg: #efebe2;
+    --badge-former-text: #3a423e;
+    --badge-warn-bg: #ffedd5;
+    --badge-warn-text: #9a3412;
+
+    /* Effects */
+    --shadow: 0 1px 2px rgba(27, 33, 30, .05), 0 1px 3px rgba(27, 33, 30, .06);
+    --shadow-drawer: 8px 0 30px rgba(27, 33, 30, .18);
+    --backdrop: rgba(27, 33, 30, .45); /* dimmed page behind the mobile menu */
+    --checker-a: #efebe2; /* logo preview checkerboard */
+    --checker-b: #fdfcf9;
+}

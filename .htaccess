@@ -1,53 +1,20 @@
-# Librarious – Apache configuration
-DirectoryIndex index.php
+# Librarious – for hosts where the web root can't be set to the public/ folder.
+# Everything is forwarded to public/: the app code, the data in writable/ and config.php stay unreachable.
+# Better: point the web root (document root) of your domain to public/ – then this file isn't used at all.
 Options -Indexes
-
-# Block hidden files/folders (.git, .ddev, .env …)
-<IfModule mod_alias.c>
-    RedirectMatch 404 /\.(?!well-known)
-</IfModule>
-
-# Block direct access to database files, markdown and sql files anywhere
-<FilesMatch "\.(sqlite|sqlite3|db|sql|md|log|ya?ml|key)$">
-    <IfModule mod_authz_core.c>
-        Require all denied
-    </IfModule>
-    <IfModule !mod_authz_core.c>
-        Order allow,deny
-        Deny from all
-    </IfModule>
-</FilesMatch>
-
-# Never serve the configuration files
-<FilesMatch "^config(\.sample)?\.php$">
-    <IfModule mod_authz_core.c>
-        Require all denied
-    </IfModule>
-    <IfModule !mod_authz_core.c>
-        Order allow,deny
-        Deny from all
-    </IfModule>
-</FilesMatch>
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
 
-    # Tells the app that the short addresses below work (see pretty_urls() in src/helpers.php)
-    RewriteRule ^ - [E=LIBRARIOUS_PRETTY_URLS:1]
-
-    # Browsers request /favicon.ico automatically – serve it from assets/ instead of keeping a copy in the root
-    RewriteRule ^favicon\.ico$ assets/favicon/favicon.ico [L]
-
-    # Short addresses: /books → index.php?p=books, /book/12 → index.php?p=book&id=12 (existing files and folders are
-    # served as they are)
-    RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^([a-z][a-z-]*)/([0-9]+)/?$ index.php?p=$1&id=$2 [QSA,L]
-    # /book/die-vermessung-der-welt → index.php?p=book&slug=die-vermessung-der-welt (books by title)
-    RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^([a-z][a-z-]*)/([a-z0-9][a-z0-9-]*)/?$ index.php?p=$1&slug=$2 [QSA,L]
-    RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^([a-z][a-z-]*)/?$ index.php?p=$1 [QSA,L]
+# Without mod_rewrite nothing outside public/ may be served
+<IfModule !mod_rewrite.c>
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
 </IfModule>

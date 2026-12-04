@@ -1,8 +1,27 @@
-/data/*.sqlite*
-/uploads/logo-*
-/uploads/covers/
+# Local configuration (copy the env template to .env)
+/.env
+
+# Composer dependencies (install with: composer install --no-dev)
+/vendor/
+
+# Data: database, encryption key, sessions, logs, cache (keep the folders and their protection files)
+/writable/data/
+/writable/cache/*
+!/writable/cache/index.html
+/writable/logs/*
+!/writable/logs/index.html
+/writable/session/*
+!/writable/session/index.html
+
+# Uploaded logo and book covers
+/public/uploads/logo-*
+/public/uploads/covers/
+
+# Tests
+/phpunit.xml
+/tests/coverage*
+
 .DS_Store
-/config.php
-/data/logs/
-/data/encryption.key
-/data/sessions/
+.idea/
+.vscode/
+/build/

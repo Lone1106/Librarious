@@ -1,0 +1,133 @@
+/* =====================================================================
+   Forms – 12-column field grid, sectioned forms, inputs, errors
+   Field width: form_field(..., ['span' => 1–12]) in PHP → .span-N
+   ===================================================================== */
+
+/* Field grid */
+.form-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1.1rem 1rem; align-items: start; }
+.field { display: flex; flex-direction: column; gap: .35rem; grid-column: span 6; min-width: 0; }
+.field.span-3 { grid-column: span 3; }
+.field.span-4 { grid-column: span 4; }
+.field.span-5 { grid-column: span 5; }
+.field.span-6 { grid-column: span 6; }
+.field.span-7 { grid-column: span 7; }
+.field.span-8 { grid-column: span 8; }
+.field.span-12, .field.wide { grid-column: 1 / -1; }
+
+/* Sectioned forms: title + description on the left, fields on the right */
+.form-section { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem 2.5rem; padding: 1.5rem 0; }
+.form-section + .form-section { border-top: 1px solid var(--border); }
+.card-form > .form-section:first-of-type,
+.card-form > input + .form-section,
+.card-form > .alert + .form-section { padding-top: .25rem; }
+.form-section-head h2, .form-section-head h3 { font-size: 1rem; margin: 0 0 .25rem; }
+.form-section-head p { margin: 0; color: var(--muted); font-size: .85rem; }
+.card-form { max-width: 1040px; }
+
+/* Labels, help and error texts */
+.field label, .field .label { font-weight: 600; font-size: .9rem; }
+.req { color: var(--danger); text-decoration: none; }
+.help { color: var(--muted); font-size: .8rem; }
+.error { color: var(--danger-text); font-size: .85rem; }
+
+/* Inputs */
+input, select, textarea { max-width: 100%; min-width: 0; }
+input[type=text], input[type=email], input[type=password], input[type=tel], input[type=date], input[type=number],
+input[type=search], input[type=url], input:not([type]), select { height: 42px; }
+input[type=text], input[type=email], input[type=password], input[type=tel], input[type=date], input[type=number],
+input[type=search], input[type=url], input:not([type]), select, textarea {
+    width: 100%; padding: .55rem .7rem; border: 1px solid var(--control-border); border-radius: 8px;
+    font: inherit; background: var(--control-bg); color: inherit;
+    transition: border-color .15s, box-shadow .15s;
+}
+input[type=color] {
+    appearance: none; width: 80px; height: 42px; padding: 4px; cursor: pointer;
+    border: 1px solid var(--control-border); border-radius: 8px; background: var(--control-bg);
+}
+/* The swatch itself: no inner padding or grey frame of the browser, corners matching the field */
+input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type=color]::-webkit-color-swatch { border: 0; border-radius: 5px; }
+input[type=color]::-moz-color-swatch { border: 0; border-radius: 5px; }
+input[type=checkbox], input[type=radio] { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
+textarea { resize: vertical; min-height: 110px; }
+/* Own chevron instead of the native arrow, which ignores the padding and sits on the right edge. Drawn with two
+   gradients so it can use a colour token (light and dark mode). */
+select {
+    appearance: none; padding-right: 2.25rem; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+                      linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: right 1.05rem center, right .75rem center;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+}
+@media (forced-colors: active) {
+    select { appearance: auto; background-image: none; padding-right: .7rem; } /* backgrounds are dropped there – keep the native arrow */
+}
+::placeholder { color: var(--placeholder); opacity: 1; }
+
+input:hover, select:hover, textarea:hover { border-color: var(--control-border-hover); }
+input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+.has-error input, .has-error select, .has-error textarea { border-color: var(--danger); border-width: 2px; }
+
+/* Input + button side by side ("Today") */
+.input-group { display: flex; gap: .5rem; }
+.input-group input { flex: 1; min-width: 0; width: auto; }
+.input-group .btn { height: 42px; flex-shrink: 0; }
+
+.checkbox, .radio { display: flex; align-items: center; gap: .5rem; font-weight: 400 !important; margin-top: .4rem; cursor: pointer; }
+.checkbox + .help { margin-left: calc(18px + .5rem); } /* explanation under a checkbox, aligned with its label */
+fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+/* Action bar at the bottom of a form card */
+.form-actions { display: flex; gap: .5rem; align-items: center; margin-top: 1.5rem; flex-wrap: wrap; }
+.form-actions.bar {
+    margin: 1.25rem -1.5rem -1.5rem; padding: 1rem 1.5rem; border-top: 1px solid var(--border);
+    background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius);
+}
+.form-meta { font-size: .8rem; color: var(--muted); }
+
+@media (max-width: 900px) {
+    .form-section { grid-template-columns: 1fr; gap: .75rem; }
+}
+@media (max-width: 600px) {
+    .form-grid > .field { grid-column: 1 / -1; }
+    .form-actions.bar { margin: 1.25rem -1.1rem -1.1rem; padding: 1rem 1.1rem; }
+}
+
+/* IBAN: stored value is shown masked above the (empty) input */
+.iban-current { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: .25rem; }
+.iban-value { font-variant-numeric: tabular-nums; letter-spacing: .04em; font-weight: 600; }
+
+/* Genre form: icon dropdown – a <details> button showing the chosen icon, opening a panel with the icon grid (radio
+   buttons shown as tiles). The radio itself lies invisibly on top, so keyboard, screen readers and clicks work as usual;
+   the box shows the browser's focus ring. */
+.icon-picker { position: relative; margin-top: .4rem; }
+.icon-picker-current {
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; padding: .4rem .8rem;
+    border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--control-border); background: var(--surface); cursor: pointer; list-style: none;
+}
+.icon-picker-current::-webkit-details-marker { display: none; }
+.icon-picker-current::after { content: ""; width: .5rem; height: .5rem; margin-right: .2rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) translateY(-2px); opacity: .6; }
+.icon-picker[open] .icon-picker-current::after { transform: rotate(-135deg) translateY(-2px); }
+.icon-picker-current:hover { background: var(--surface-hover); }
+.icon-picker-value { display: inline-flex; align-items: center; gap: .6rem; font-weight: 600; color: color-mix(in srgb, var(--tint) var(--tint-text), var(--text)); }
+.icon-picker-value .icon { width: 22px; height: 22px; }
+.icon-picker-panel {
+    position: absolute; z-index: 20; top: calc(100% + .35rem); left: 0; width: min(640px, 92vw); max-height: 360px; overflow-y: auto;
+    padding: .6rem; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border), 0 18px 40px -18px rgba(0, 0, 0, .45);
+}
+.icon-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: .5rem; }
+.icon-choice { position: relative; display: block; cursor: pointer; }
+.icon-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.icon-choice-box {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; height: 100%; padding: .6rem .3rem;
+    border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--border); color: var(--muted);
+    font-size: .78rem; line-height: 1.2; text-align: center; hyphens: auto;
+}
+.icon-choice-box .icon { width: 26px; height: 26px; color: color-mix(in srgb, var(--tint) var(--tint-text), var(--text)); }
+.icon-choice:hover .icon-choice-box { background: var(--surface-hover); }
+.icon-choice input:checked + .icon-choice-box {
+    background: color-mix(in srgb, var(--tint) 14%, var(--surface)); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tint) 75%, var(--text));
+    color: color-mix(in srgb, var(--tint) var(--tint-text), var(--text)); font-weight: 600;
+}
+.icon-choice input:focus-visible + .icon-choice-box { outline: auto; outline-offset: 2px; }
