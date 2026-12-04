@@ -8,9 +8,63 @@ function e(mixed $value): string
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+/** Path of the app on the server – "/" or e.g. "/library/" in a subfolder. Prefix of all links and assets. */
+function base_path(): string
+{
+    static $path = null;
+    return $path ??= rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/index.php'))), '/') . '/';
+}
+
+/**
+ * Short addresses (/books, /book/12) instead of index.php?p=…: on when the rewrite rules in .htaccess run – they set
+ * LIBRARIOUS_PRETTY_URLS. Hosts that ignore .htaccess get the long form, which always works.
+ * config.php → 'pretty_urls' => true/false overrides the detection (e.g. nginx with its own rewrite rules).
+ */
+function pretty_urls(): bool
+{
+    static $on = null;
+    if ($on === null) {
+        $forced = config('pretty_urls');
+        $on = is_bool($forced) ? $forced : (getenv('LIBRARIOUS_PRETTY_URLS') === '1'
+            || ($_SERVER['LIBRARIOUS_PRETTY_URLS'] ?? '') === '1' || ($_SERVER['REDIRECT_LIBRARIOUS_PRETTY_URLS'] ?? '') === '1');
+    }
+    return $on;
+}
+
+/**
+ * Address of a page: /book-edit/12?x=1 (page name with "-", the id as part of the path), or index.php?p=book_edit&id=12&x=1
+ * without short addresses. Root-relative, so it works from any page.
+ */
+function page_url(string $page, array $params = []): string
+{
+    if (!pretty_urls()) {
+        return base_path() . 'index.php?' . http_build_query(['p' => $page] + $params);
+    }
+    $path = str_replace('_', '-', $page);
+    $slug = isset($params['id']) && in_array($page, ['book', 'book_edit'], true) ? title_slug((int)$params['id']) : null;
+    if ($slug !== null) {
+        $path .= '/' . $slug;          // books by title: /book/die-vermessung-der-welt
+        unset($params['id']);
+    } elseif (isset($params['id']) && ctype_digit((string)$params['id'])) {
+        $path .= '/' . $params['id'];  // everything else by number: /member-view/12
+        unset($params['id']);
+    }
+    return base_path() . $path . ($params ? '?' . http_build_query($params) : '');
+}
+
+/** Link to a page. The start page (home_page()) without parameters is just the site address. */
 function url(string $page, array $params = []): string
 {
-    return 'index.php?' . http_build_query(['p' => $page] + $params);
+    return !$params && $page === home_page() ? base_path() : page_url($page, $params);
+}
+
+/**
+ * For GET forms (search, filters): their action is page_url($page), but a browser drops the query string of the
+ * action – with long addresses the page name has to travel as a hidden field.
+ */
+function page_field(string $page): string
+{
+    return pretty_urls() ? '' : '<input type="hidden" name="p" value="' . e($page) . '">';
 }
 
 function redirect(string $page, array $params = []): never

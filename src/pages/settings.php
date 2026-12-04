@@ -22,6 +22,15 @@ if (is_post()) {
             $errors['language'] = t('Invalid selection.');
         }
 
+        // Links to the library's imprint and privacy policy (shown in the members' footer and on the login page)
+        $legal = [];
+        foreach (array_keys(LEGAL_LINKS) as $key) {
+            $legal[$key] = post($key);
+            if ($legal[$key] !== '' && !valid_web_url($legal[$key])) {
+                $errors[$key] = t('Please enter a complete web address starting with https://');
+            }
+        }
+
         $retention = post('retention_years');
         if (!isset(RETENTION_OPTIONS[$retention])) {
             $errors['retention_years'] = t('Invalid selection.');
@@ -46,7 +55,7 @@ if (is_post()) {
                 $sources['source_' . $key] = post('source_' . $key) === '1' ? '1' : '0';
             }
             $new = ['club_name' => $name, 'primary_color' => strtolower($color), 'language' => $language, 'retention_years' => $retention]
-                 + array_map(fn($v) => (string)(int)$v, $lending) + $sources;
+                 + $legal + array_map(fn($v) => (string)(int)$v, $lending) + $sources;
             $old = array_map(fn($k) => match (true) {
                 isset(LENDING_SETTINGS[$k])  => (string)lending_setting($k),
                 str_starts_with($k, 'source_') => book_source_enabled(substr($k, 7)) ? '1' : '0',
@@ -143,6 +152,12 @@ layout_header(t('Settings'), 'settings');
             $val('retention_years', '2'), $errors['retention_years'] ?? null); ?>
     <?php form_section_end(); ?>
 
+    <?php form_section_start(t('Legal notices'), t('Links to the imprint and privacy policy, e.g. on your website. Shown in the members\' footer and on the login page. Leave empty to hide a link.')); ?>
+        <?php foreach (LEGAL_LINKS as $key => $label): ?>
+            <?php form_field($key, ['label' => t($label), 'type' => 'url', 'span' => 12, 'placeholder' => 'https://'], $val($key), $errors[$key] ?? null); ?>
+        <?php endforeach; ?>
+    <?php form_section_end(); ?>
+
     <?php form_section_start(t('Logo'), t('Shown in the sidebar and on the login page.')); ?>
         <div class="field span-12<?= isset($errors['logo']) ? ' has-error' : '' ?>">
             <div class="logo-field">
@@ -173,8 +188,9 @@ layout_header(t('Settings'), 'settings');
     <div class="form-actions bar"><button type="submit" class="btn btn-primary"><?= e(t('Save')) ?></button></div>
 </form>
 
-<section class="card card-form">
-    <h2><?= e(t('E-mail')) ?></h2>
+<?php // Rarely needed – closed by default (open again after sending a test e-mail or a wrong backup password) ?>
+<details class="card card-form collapsible">
+    <summary><h2><?= e(t('E-mail')) ?></h2><?= icon('chevron-right', 'collapsible-icon') ?></summary>
     <p class="muted small"><?= t('The mail server is configured in the file {file} on the server (see {sample}).', [
         'file' => '<code>config.php</code>', 'sample' => '<code>config.sample.php</code>']) ?></p>
     <dl class="info-list">
@@ -192,15 +208,18 @@ layout_header(t('Settings'), 'settings');
         <input type="hidden" name="action" value="test_mail">
         <button type="submit" class="btn"><?= e(t('Send test e-mail to me')) ?></button>
     </form>
-</section>
-<form method="post" class="card card-form">
+</details>
+<details class="card card-form collapsible"<?= isset($errors['backup_password']) ? ' open' : '' ?>>
+    <summary><h2><?= e(t('Backup')) ?></h2><?= icon('chevron-right', 'collapsible-icon') ?></summary>
+<form method="post">
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="backup">
-    <?php form_section_start(t('Backup'), t('Download a complete copy of the database (books, loans, members, users, settings and the change log). Store it securely – it contains personal data. Book covers are in the uploads/ folder.')); ?>
+    <?php form_section_start('', t('Download a complete copy of the database (books, loans, members, users, settings and the change log). Store it securely – it contains personal data. Book covers are in the uploads/ folder.')); ?>
         <p class="help span-12 field"><?= e(t('IBANs in the backup are encrypted. To restore them you also need the key file {file} – keep a copy of it in a safe place, separate from the backups.', ['file' => str_replace(APP_ROOT . '/', '', crypto_key_file())])) ?></p>
         <?php form_field('backup_password', ['label' => t('Your current password'), 'type' => 'password', 'required' => true],
             '', $errors['backup_password'] ?? null); ?>
     <?php form_section_end(); ?>
     <div class="form-actions bar"><button type="submit" class="btn"><?= e(t('Download backup')) ?></button></div>
 </form>
+</details>
 <?php layout_footer();

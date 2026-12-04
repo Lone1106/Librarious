@@ -74,8 +74,8 @@ layout_header(t('Loans'), 'loans');
 </nav>
 
 <div class="toolbar">
-    <form method="get" class="filters" role="search" aria-label="<?= e(t('Search loans')) ?>">
-        <input type="hidden" name="p" value="loans">
+    <form method="get" action="<?= e(page_url('loans')) ?>" class="filters" role="search" aria-label="<?= e(t('Search loans')) ?>">
+        <?= page_field('loans') ?>
         <input type="hidden" name="view" value="<?= e($view) ?>">
         <label for="filter-q" class="visually-hidden"><?= e(t('Search')) ?></label>
         <input type="search" id="filter-q" name="q" value="<?= e($q) ?>" placeholder="<?= e(t('Title, member, inventory no. …')) ?>">

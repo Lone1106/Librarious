@@ -19,7 +19,7 @@
 .btn-danger-solid, .btn-danger-solid:hover {
     background: var(--danger-text); border-color: var(--danger-text); color: var(--surface);
 }
-.btn-danger-solid:hover { filter: brightness(.92); }
+.btn-danger-solid:hover, .btn-danger-solid:focus-visible { filter: brightness(.92); }
 
 @media (prefers-reduced-motion: no-preference) {
     .dialog[open] { animation: dialog-in .15s ease-out; }

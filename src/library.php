@@ -510,7 +510,7 @@ function delete_cover(?string $name): void
 function cover_url(array $title): ?string
 {
     $name = basename((string)($title['cover'] ?? ''));
-    return $name !== '' && is_file(COVER_DIR . '/' . $name) ? 'uploads/covers/' . rawurlencode($name) : null;
+    return $name !== '' && is_file(COVER_DIR . '/' . $name) ? base_path() . 'uploads/covers/' . rawurlencode($name) : null;
 }
 
 // ------------------------------------------------------------------------------------------- titles
@@ -523,6 +523,7 @@ function title_fields(): array
         'title'       => ['label' => 'Title', 'type' => 'text', 'required' => true, 'span' => 12],
         'subtitle'    => ['label' => 'Subtitle', 'type' => 'text', 'span' => 12],
         'authors'     => ['label' => 'Author(s)', 'type' => 'text', 'span' => 12, 'help' => 'Several authors separated by commas.'],
+        'genre'       => ['label' => 'Genre', 'type' => 'select', 'options' => [], 'span' => 6, 'help' => 'The list of genres is maintained under Settings → Genres.'],
         'publisher'   => ['label' => 'Publisher', 'type' => 'text', 'span' => 6],
         'published'   => ['label' => 'Published', 'type' => 'text', 'span' => 6],
         'pages'       => ['label' => 'Pages', 'type' => 'number', 'span' => 6],
@@ -536,6 +537,64 @@ function title_fields(): array
         }
     }
     return $f;
+}
+
+/** All genres in use with their number of titles, most used first. */
+function title_genres(): array
+{
+    return db()->query("SELECT genre, COUNT(*) AS n FROM titles WHERE genre IS NOT NULL AND genre != ''
+        GROUP BY genre ORDER BY n DESC, genre COLLATE ALPHA")->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+
+/** The genres administrators have set up (Settings → Genres), alphabetically. */
+function genre_list(): array
+{
+    return db()->query('SELECT name FROM genres ORDER BY name COLLATE ALPHA')->fetchAll(PDO::FETCH_COLUMN);
+}
+
+function find_genre(int $id): ?array
+{
+    $st = db()->prepare('SELECT g.*, (SELECT COUNT(*) FROM titles t WHERE t.genre = g.name) AS books FROM genres g WHERE g.id = ?');
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+}
+
+/** Check a genre name (single spaces, 1–60 characters, not taken – case doesn't count). Returns [name, error|null]. */
+function validate_genre_name(string $name, ?int $exceptId = null): array
+{
+    $name = trim((string)preg_replace('/\s+/u', ' ', $name));
+    if ($name === '' || mb_strlen($name) > 60) {
+        return [$name, t('Please enter a name (max. {max} characters).', ['max' => 60])];
+    }
+    $st = db()->prepare('SELECT 1 FROM genres WHERE fold(name) = fold(?) AND id != ?');
+    $st->execute([$name, $exceptId ?? 0]);
+    return [$name, $st->fetchColumn() ? t('This genre already exists.') : null];
+}
+
+function add_genre(string $name): int
+{
+    db()->prepare('INSERT INTO genres (name, created_at) VALUES (?, ?)')->execute([$name, now()]);
+    return (int)db()->lastInsertId();
+}
+
+/** Rename a genre – its books move along. */
+function rename_genre(array $genre, string $name): void
+{
+    $db = db();
+    $db->beginTransaction();
+    $db->prepare('UPDATE titles SET genre = ? WHERE genre = ?')->execute([$name, $genre['name']]);
+    $db->prepare('UPDATE genres SET name = ? WHERE id = ?')->execute([$name, $genre['id']]);
+    $db->commit();
+}
+
+/** Delete a genre – its books keep no genre. */
+function delete_genre(array $genre): void
+{
+    $db = db();
+    $db->beginTransaction();
+    $db->prepare('UPDATE titles SET genre = NULL WHERE genre = ?')->execute([$genre['name']]);
+    $db->prepare('DELETE FROM genres WHERE id = ?')->execute([$genre['id']]);
+    $db->commit();
 }
 
 function find_title(int $id): ?array
@@ -552,9 +611,70 @@ function find_title_by_isbn(string $isbn): ?array
     return $st->fetch() ?: null;
 }
 
+/** Address of a book's page (/book/<slug> – see page_url()). */
 function title_url(int $id): string
 {
     return url('book', ['id' => $id]);
+}
+
+/** Letters with accents and the like, spelled for addresses (everything else that isn't a–z or 0–9 becomes "-"). */
+const SLUG_LETTERS = [
+    'ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss', 'æ' => 'ae', 'œ' => 'oe', 'ø' => 'o', 'å' => 'a',
+    'à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ā' => 'a', 'ą' => 'a', 'ç' => 'c', 'ć' => 'c', 'č' => 'c',
+    'ď' => 'd', 'đ' => 'd', 'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e', 'ē' => 'e', 'ę' => 'e', 'ě' => 'e',
+    'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i', 'ī' => 'i', 'ı' => 'i', 'ł' => 'l', 'ñ' => 'n', 'ń' => 'n', 'ň' => 'n',
+    'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ō' => 'o', 'ő' => 'o', 'ř' => 'r', 'ś' => 's', 'š' => 's', 'ş' => 's',
+    'ť' => 't', 'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ū' => 'u', 'ů' => 'u', 'ű' => 'u', 'ý' => 'y', 'ÿ' => 'y',
+    'ź' => 'z', 'ż' => 'z', 'ž' => 'z',
+];
+
+/** "Die Vermessung der Welt" → "die-vermessung-der-welt" (a–z, 0–9 and "-", max. 80 characters). */
+function slugify(string $text): string
+{
+    // A fixed table instead of iconv – its transliteration differs between servers (é → "e" or "'e")
+    $text = strtr(mb_strtolower($text), SLUG_LETTERS);
+    $slug = trim((string)preg_replace('/[^a-z0-9]+/', '-', $text), '-');
+    return trim(substr($slug, 0, 80), '-');
+}
+
+/**
+ * Slug for a book: from its title; "-2", "-3" … if another book has it already ($taken). Never only digits –
+ * /book/1984 would be read as an id – so "1984" becomes "1984-george-orwell" (or "1984-book").
+ */
+function title_slug_for(array $title, callable $taken): string
+{
+    $base = slugify((string)$title['title']) ?: 'book';
+    if (ctype_digit($base)) {
+        $base = trim(substr($base . '-' . (slugify((string)($title['authors'] ?? '')) ?: 'book'), 0, 80), '-');
+    }
+    $slug = $base;
+    for ($n = 2; $taken($slug); $n++) {
+        $slug = $base . '-' . $n;
+    }
+    return $slug;
+}
+
+/** Slug of a book by id (all loaded at once – lists link many books). $reset after a book was saved. */
+function title_slug(int $id, bool $reset = false): ?string
+{
+    static $slugs = null;
+    if ($reset) {
+        $slugs = null;
+        return null;
+    }
+    $slugs ??= db()->query('SELECT id, slug FROM titles')->fetchAll(PDO::FETCH_KEY_PAIR);
+    return $slugs[$id] ?? null;
+}
+
+/** The book a page was opened for: /book/<slug>, or ?id= (older links, no short addresses). */
+function requested_title(): ?array
+{
+    if (query('slug') !== '') {
+        $st = db()->prepare('SELECT * FROM titles WHERE slug = ?');
+        $st->execute([query('slug')]);
+        return $st->fetch() ?: null;
+    }
+    return query('id') !== '' ? find_title((int)query('id')) : null;
 }
 
 /** "Title: Subtitle" */
@@ -568,7 +688,7 @@ function validate_title(array $input, ?int $id = null): array
 {
     $data = [];
     $errors = [];
-    $limits = ['title' => 300, 'subtitle' => 300, 'authors' => 300, 'publisher' => 200, 'published' => 50, 'language' => 50, 'description' => 5000];
+    $limits = ['title' => 300, 'subtitle' => 300, 'authors' => 300, 'genre' => 60, 'publisher' => 200, 'published' => 50, 'language' => 50, 'description' => 5000];
     foreach (array_keys(title_fields()) as $key) {
         $data[$key] = trim((string)($input[$key] ?? ''));
         if (isset($limits[$key]) && mb_strlen($data[$key]) > $limits[$key]) {
@@ -577,6 +697,9 @@ function validate_title(array $input, ?int $id = null): array
     }
     if ($data['title'] === '') {
         $errors['title'] = t('Please enter a title.');
+    }
+    if ($data['genre'] !== '' && !in_array($data['genre'], genre_list(), true)) {
+        $errors['genre'] = t('Invalid selection.');
     }
     if ($data['isbn'] !== '') {
         $isbn = normalize_isbn($data['isbn']);
@@ -603,12 +726,35 @@ function save_title(array $data, ?int $id = null): int
     if ($id) {
         $set = implode(', ', array_map(fn($c) => "$c = ?", $cols));
         db()->prepare("UPDATE titles SET $set, updated_at = ? WHERE id = ?")->execute([...$values, now(), $id]);
+        update_title_slug($id);
         return $id;
     }
     $placeholders = implode(', ', array_fill(0, count($cols) + 2, '?'));
     db()->prepare('INSERT INTO titles (' . implode(', ', $cols) . ", created_at, updated_at) VALUES ($placeholders)")
         ->execute([...$values, now(), now()]);
-    return (int)db()->lastInsertId();
+    $id = (int)db()->lastInsertId();
+    update_title_slug($id);
+    return $id;
+}
+
+/** Give a book the slug of its (new) title – only if the title changed, so its address stays the same otherwise. */
+function update_title_slug(int $id): void
+{
+    $title = find_title($id);
+    if (!$title) {
+        return;
+    }
+    $base = title_slug_for($title, fn() => false); // the slug without a "-2" suffix
+    if ($title['slug'] !== null && preg_match('/^' . preg_quote($base, '/') . '(-\d+)?$/', $title['slug'])) {
+        return;
+    }
+    $st = db()->prepare('SELECT 1 FROM titles WHERE slug = ? AND id != ?');
+    $slug = title_slug_for($title, function (string $s) use ($st, $id): bool {
+        $st->execute([$s, $id]);
+        return (bool)$st->fetchColumn();
+    });
+    db()->prepare('UPDATE titles SET slug = ? WHERE id = ?')->execute([$slug, $id]);
+    title_slug(0, true);
 }
 
 function set_title_cover(int $id, ?string $cover): void

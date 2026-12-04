@@ -26,9 +26,8 @@
     color: var(--text-soft); font-weight: 500; transition: background .15s, color .15s;
 }
 .sidebar nav a .icon { flex-shrink: 0; color: var(--muted); transition: color .15s; }
-.sidebar nav a:hover { background: var(--surface-hover); color: var(--text); text-decoration: none; }
-.sidebar nav a:hover .icon { color: var(--text); }
-.sidebar nav a:focus-visible { outline-offset: -2px; border-radius: 8px; }
+.sidebar nav a:hover, .sidebar nav a:focus-visible { background: var(--surface-hover); color: var(--text); text-decoration: none; }
+.sidebar nav a:hover .icon, .sidebar nav a:focus-visible .icon { color: var(--text); }
 .sidebar nav a.active { background: var(--primary-soft); color: var(--primary-text); }
 .sidebar nav a.active .icon { color: var(--primary-text); }
 
@@ -46,4 +45,4 @@
 .user-name { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
 .user-name strong { font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-name .small { font-size: .72rem; }
-.sidebar-footer .sign-out:hover { color: var(--danger-text); background: var(--danger-soft); }
+.sidebar-footer .sign-out:hover, .sidebar-footer .sign-out:focus-visible { color: var(--danger-text); background: var(--danger-soft); }

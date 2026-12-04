@@ -16,7 +16,7 @@ files via FTP and you're done.
 
 - **Catalogue:** add books by ISBN (typed or scanned) – title, authors, publisher, description and cover are fetched
   from [Open Library](https://openlibrary.org); manual entry for books without ISBN; several copies per title, each with
-  its own inventory number; search by title/author/ISBN (scanning an ISBN or inventory number opens the book directly)
+  its own inventory number; a genre per book (members browse by genre on the start page); search by title/author/ISBN (scanning an ISBN or inventory number opens the book directly)
 - **Lending:** members reserve online → staff hand over at the counter → return; direct lending at the counter;
   extend; configurable loan period, pickup period and limit per member; overdue list
 - **Automatic e-mails:** reservation confirmation, reminder before the due date, overdue notice; reservations that are
@@ -56,9 +56,10 @@ files via FTP and you're done.
 | `mail.smtp.timeout` | Optional: seconds to wait for the SMTP server before giving up (default: 15) |
 | `base_url` | Public address, e.g. `https://library.example.org` – for links in e-mails, the HTTPS redirect and the default sender. Recommended (default: taken from the request) |
 | `timezone` | Time zone for due dates, reminders and the change log (default: `Europe/Berlin`) |
+| `pretty_urls` | Optional: force short addresses (`/books`, `/book/12`) on (`true`) or off (`false`). Default: used automatically when the rewrite rules in `.htaccess` work; otherwise `index.php?p=…` |
 | `mail.from`, `mail.from_name` | Sender (default: `noreply@<domain>` / library name) |
 
-Everything else (library name, logo, colour, language, loan period, pickup period, limit per member, reminders, retention period, book data services) is set in the app under *Settings*.
+Everything else (library name, logo, colour, language, links to imprint and privacy policy, loan period, pickup period, limit per member, reminders, retention period, book data services) is set in the app under *Settings*.
 
 ## Book data services and privacy
 
@@ -84,6 +85,8 @@ ddev launch -m               # Mailpit – login codes arrive here
   If the key goes missing while IBANs are stored, Librarious does not create a new one – restore the file instead.
   IBANs are shown masked, never exported or written to the change log. Librarious does no payment processing.
 - **Error log:** `data/logs/error-YYYY-MM.log` – readable via SFTP, blocked from the web.
+- **Third-party code:** the members' book sliders use [Swiper](https://swiperjs.com) (MIT), bundled in
+  `assets/vendor/swiper/` – no CDN. To update it, replace `swiper-bundle.min.js` and `swiper-bundle.min.css` there.
 - **Lost access:** another admin can recreate your account. Otherwise reset it on the server:
   ```bash
   php -r 'echo password_hash("NewPassword123", PASSWORD_DEFAULT);'

@@ -5,7 +5,6 @@ defined('APP_ROOT') || exit; // only via index.php – never called directly
 $today = date('Y-m-d');
 $stats = db()->query("SELECT
     (SELECT COUNT(*) FROM titles) AS titles,
-    (SELECT COUNT(*) FROM copies) AS copies,
     (SELECT COUNT(*) FROM loans WHERE status = 'lent') AS lent,
     (SELECT COUNT(*) FROM loans WHERE status = 'reserved') AS reserved,
     (SELECT COUNT(*) FROM loans WHERE status = 'lent' AND due_at < " . db()->quote($today) . ") AS overdue,
@@ -48,7 +47,7 @@ layout_header(t('Dashboard'), 'dashboard');
 <?php endif; ?>
 <div class="stats">
     <a class="stat" href="<?= e(url('books')) ?>">
-        <span class="stat-value"><?= (int)$stats['titles'] ?></span><span class="stat-label"><?= e(t('Books')) ?> · <?= e(t('{n} copies', ['n' => (int)$stats['copies']])) ?></span>
+        <span class="stat-value"><?= (int)$stats['titles'] ?></span><span class="stat-label"><?= e(t('Books')) ?></span>
     </a>
     <a class="stat" href="<?= e(url('loans', ['view' => 'lent'])) ?>">
         <span class="stat-value"><?= (int)$stats['lent'] ?></span><span class="stat-label"><?= e(t('Lent')) ?></span>

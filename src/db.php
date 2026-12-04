@@ -211,6 +211,38 @@ function db_migrate(PDO $pdo): void
              WHERE user_id IN (SELECT id FROM users WHERE role = 'member' AND member_id IS NOT NULL);
             CREATE INDEX idx_audit_user_member ON audit_log (user_member_id) WHERE user_member_id IS NOT NULL;
         SQL,
+
+        // Genre of a book (one per title) – catalogue filter and the genre tiles on the members' start page
+        9 => <<<'SQL'
+            ALTER TABLE titles ADD COLUMN genre TEXT;
+            CREATE INDEX idx_titles_genre ON titles (genre);
+        SQL,
+
+        // Genres are a list maintained by administrators (Settings → Genres); books pick one. titles.genre keeps the
+        // name, so renaming a genre updates its books (rename_genre()). Genres already typed in become the list.
+        10 => <<<'SQL'
+            CREATE TABLE genres (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                name        TEXT NOT NULL,
+                created_at  TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX idx_genres_name ON genres (name COLLATE NOCASE);
+            INSERT INTO genres (name, created_at)
+                SELECT MIN(genre), datetime('now') FROM titles WHERE genre IS NOT NULL AND genre != '' GROUP BY lower(genre);
+        SQL,
+
+        // Readable book addresses (/book/die-vermessung-der-welt) – see title_slug_for()
+        11 => function (PDO $pdo): void {
+            $pdo->exec('ALTER TABLE titles ADD COLUMN slug TEXT');
+            $taken = [];
+            $set = $pdo->prepare('UPDATE titles SET slug = ? WHERE id = ?');
+            foreach ($pdo->query('SELECT id, title, authors FROM titles ORDER BY id')->fetchAll() as $t) {
+                $slug = title_slug_for($t, fn(string $s) => isset($taken[$s]));
+                $taken[$slug] = true;
+                $set->execute([$slug, $t['id']]);
+            }
+            $pdo->exec('CREATE UNIQUE INDEX idx_titles_slug ON titles (slug)');
+        },
     ];
 
     $version = (int)$pdo->query('PRAGMA user_version')->fetchColumn();

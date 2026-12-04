@@ -51,6 +51,7 @@ require __DIR__ . '/view/icons.php';
 require __DIR__ . '/view/forms.php';
 require __DIR__ . '/view/audit.php';
 require __DIR__ . '/view/layout.php';
+require __DIR__ . '/view/reader.php';
 
 // Never show internals to visitors: log the details, show a generic page
 set_exception_handler(function (Throwable $ex): void {
@@ -62,7 +63,7 @@ set_exception_handler(function (Throwable $ex): void {
     echo IS_DEV
         ? '<pre>' . htmlspecialchars((string)$ex, ENT_QUOTES, 'UTF-8') . '</pre>'
         : '<!DOCTYPE html><meta charset="utf-8"><title>Error</title><p style="font-family:sans-serif;margin:3rem;text-align:center">'
-          . 'An unexpected error occurred. Please try again later. / Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.</p>';
+          . 'An unexpected error occurred. Please try again later. / Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es später erneut.</p>';
 });
 
 // Enforce HTTPS (config.php → 'force_https')

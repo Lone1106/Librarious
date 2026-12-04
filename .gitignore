@@ -1,5 +1,6 @@
 /data/*.sqlite*
 /uploads/logo-*
+/uploads/covers/
 .DS_Store
 /config.php
 /data/logs/

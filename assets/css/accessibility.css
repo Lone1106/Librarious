@@ -3,9 +3,8 @@
    reduced motion and Windows high-contrast mode
    ===================================================================== */
 
-/* Visible focus ring for keyboard users only (mouse clicks don't show it on buttons) */
-:focus { outline: none; }
-:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; border-radius: 4px; }
+/* Focus: the browser's own focus ring everywhere – no custom outlines. Hover effects also apply on :focus-visible,
+   so keyboard users see the same feedback as mouse users. */
 
 /* "Skip to content" – appears with the first Tab press */
 .skip-link {

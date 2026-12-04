@@ -32,6 +32,9 @@ const AUDIT_ACTIONS = [
     'settings.updated'  => 'Settings changed',
     'book.created'      => 'Book added',
     'book.updated'      => 'Book updated',
+    'genre.created'     => 'Genre added',
+    'genre.renamed'     => 'Genre renamed',
+    'genre.deleted'     => 'Genre deleted',
     'book.deleted'      => 'Book deleted',
     'copy.added'        => 'Copies added',
     'copy.deleted'      => 'Copy removed',
@@ -144,6 +147,8 @@ function audit_details(array $entry): array
         'account' => t('Account'),
         'club_name' => t('Library name'), 'language' => t('Language'), 'primary_color' => t('Accent colour'),
         'logo' => t('Logo'), 'retention_years' => t('Retention period'), 'role' => t('Role'),
+        'imprint_url' => t('Imprint'), 'privacy_url' => t('Privacy policy'),
+        'name' => t('Name'), 'books' => t('Books'),
         'source_dnb' => t('German National Library'), 'source_openlibrary' => t('Open Library'),
         'created' => t('Added'), 'updated' => t('Updated'), 'skipped' => t('Skipped'), 'count' => t('Members'),
     ];

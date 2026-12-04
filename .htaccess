@@ -29,8 +29,25 @@ Options -Indexes
     </IfModule>
 </FilesMatch>
 
-# Browsers request /favicon.ico automatically – serve it from assets/ instead of keeping a copy in the root
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # Tells the app that the short addresses below work (see pretty_urls() in src/helpers.php)
+    RewriteRule ^ - [E=LIBRARIOUS_PRETTY_URLS:1]
+
+    # Browsers request /favicon.ico automatically – serve it from assets/ instead of keeping a copy in the root
     RewriteRule ^favicon\.ico$ assets/favicon/favicon.ico [L]
+
+    # Short addresses: /books → index.php?p=books, /book/12 → index.php?p=book&id=12 (existing files and folders are
+    # served as they are)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^([a-z][a-z-]*)/([0-9]+)/?$ index.php?p=$1&id=$2 [QSA,L]
+    # /book/die-vermessung-der-welt → index.php?p=book&slug=die-vermessung-der-welt (books by title)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^([a-z][a-z-]*)/([a-z0-9][a-z0-9-]*)/?$ index.php?p=$1&slug=$2 [QSA,L]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^([a-z][a-z-]*)/?$ index.php?p=$1 [QSA,L]
 </IfModule>

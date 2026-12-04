@@ -43,6 +43,12 @@ function app_base_url(): string
     return (is_https() ? 'https' : 'http') . '://' . $host . $dir;
 }
 
+/** Absolute address of a page, for links in e-mails. */
+function absolute_url(string $page, array $params = []): string
+{
+    return app_base_url() . '/' . substr(page_url($page, $params), strlen(base_path()));
+}
+
 /**
  * Invite a member (again).
  * Returns [true, success message] or [false, error message].
@@ -84,7 +90,7 @@ function invite_member(array $member): array
             'title'    => t('Welcome to the library'),
             'greeting' => t('Hello {name},', ['name' => $member['first_name']]),
             'lines'    => [t('you can now use the library of {club} online: browse the catalogue, reserve books and see what you have borrowed.', ['club' => club_name()])],
-            'button'   => [t('Sign in'), app_base_url() . '/' . url('login')],
+            'button'   => [t('Sign in'), absolute_url('login')],
             'after'    => [t('You sign in with this e-mail address ({email}). You don\'t need a password: each time, we send you a code by e-mail.', ['email' => $account['email']])],
             'note'     => t('If you did not expect this e-mail, you can ignore it.'),
         ]);

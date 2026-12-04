@@ -7,12 +7,16 @@ defined('APP_ROOT') || exit; // only via index.php – never called directly
 //   Administrators: lend at the counter, hand over reservations, take back, extend, manage copies, delete.
 // Anyone linked to a member may POST here (see BORROWER_PAGES), so every action checks its own permission.
 
-$title = find_title((int)query('id'));
+$title = requested_title();
 if (!$title) {
     flash('error', t('Book not found.'));
     redirect('books');
 }
 $id = (int)$title['id'];
+// Opened by number (older link) while books have readable addresses → show that one
+if (!is_post() && query('slug') === '' && pretty_urls() && $title['slug']) {
+    redirect('book', ['id' => $id]);
+}
 $admin = is_admin();
 $staff = is_staff();
 $me = current_member();
@@ -143,18 +147,42 @@ $memberLink = function (array $row): string {
     return '<a href="' . e(member_url((int)$row['member_id'])) . '">' . e($row['anonymised_at'] ? t('Anonymised member') : $row['first_name'] . ' ' . $row['last_name']) . '</a>';
 };
 
-layout_header($title['title'], 'books');
+// Reader layout (member accounts): more books by the same author below the details
+$reader = reader_mode();
+$sameAuthor = [];
+if ($reader && trim((string)$title['authors']) !== '') {
+    $st = db()->prepare('SELECT t.*, ' . title_count_columns() . ' FROM titles t WHERE t.authors = ? AND t.id != ? ORDER BY t.title COLLATE ALPHA LIMIT ' . SHELF_MAX);
+    $st->execute([$title['authors'], $id]);
+    $sameAuthor = $st->fetchAll();
+}
+$sameGenre = [];
+if ($reader && (string)$title['genre'] !== '') {
+    $st = db()->prepare('SELECT t.*, ' . title_count_columns() . ' FROM titles t WHERE t.genre = ? AND t.id != ? AND COALESCE(t.authors, \'\') != ?
+        ORDER BY RANDOM() LIMIT ' . SHELF_MAX);
+    $st->execute([$title['genre'], $id, (string)$title['authors']]);
+    $sameGenre = $st->fetchAll();
+}
+
+layout_header($title['title'], 'books', !$reader);
 ?>
+<?php if ($reader): ?>
+<a href="<?= e(url('books')) ?>" class="reader-back"><?= icon('chevron-left') ?><?= e(t('Back to the catalogue')) ?></a>
+<?php else: ?>
 <div class="toolbar">
     <a href="<?= e(url('books')) ?>" class="btn btn-ghost"><?= e(t('Back to the catalogue')) ?></a>
     <?php if ($admin): ?>
         <div class="actions"><a href="<?= e(url('book_edit', ['id' => $id])) ?>" class="btn"><?= e(t('Edit')) ?></a></div>
     <?php endif; ?>
 </div>
+<?php endif; ?>
 
-<section class="card book-detail" aria-label="<?= e(t('Book details')) ?>">
+<section class="<?= $reader ? 'book-detail book-detail-reader' : 'card book-detail' ?>" aria-label="<?= e(t('Book details')) ?>">
     <?= book_cover($title, 'lg') ?>
     <div class="book-info">
+        <?php if ($reader): ?>
+            <?php if ($title['genre']): ?><a class="book-genre" href="<?= e(url('books', ['genre' => $title['genre']])) ?>"><?= e($title['genre']) ?></a><?php endif; ?>
+            <h1 class="reader-book-title"><?= e($title['title']) ?></h1>
+        <?php endif; ?>
         <?php if ($title['subtitle']): ?><p class="book-subtitle"><?= e($title['subtitle']) ?></p><?php endif; ?>
         <?php if ($title['authors']): ?><p class="book-authors"><?= e($title['authors']) ?></p><?php endif; ?>
 
@@ -198,7 +226,7 @@ layout_header($title['title'], 'books');
         </div>
 
         <dl class="info-list">
-            <?php foreach (['isbn' => t('ISBN'), 'publisher' => t('Publisher'), 'published' => t('Published'), 'pages' => t('Pages'), 'language' => t('Language')] as $key => $label): ?>
+            <?php foreach (['genre' => t('Genre'), 'isbn' => t('ISBN'), 'publisher' => t('Publisher'), 'published' => t('Published'), 'pages' => t('Pages'), 'language' => t('Language')] as $key => $label): ?>
                 <?php if ((string)$title[$key] !== ''): ?>
                     <dt><?= e($label) ?></dt><dd><?= e($title[$key]) ?></dd>
                 <?php endif; ?>
@@ -209,6 +237,22 @@ layout_header($title['title'], 'books');
         <?php endif; ?>
     </div>
 </section>
+
+<?php if ($sameAuthor):
+    reader_shelf('shelf-author', t('More by {author}', ['author' => $title['authors']]), '', null, function () use ($sameAuthor) {
+        foreach ($sameAuthor as $t) {
+            reader_book($t, '', reader_availability($t));
+        }
+    });
+endif; ?>
+
+<?php if ($sameGenre):
+    reader_shelf('shelf-genre', t('More from {genre}', ['genre' => $title['genre']]), '', url('books', ['genre' => $title['genre']]), function () use ($sameGenre) {
+        foreach ($sameGenre as $t) {
+            reader_book($t, '', reader_availability($t));
+        }
+    });
+endif; ?>
 
 <?php if ($staff): ?>
 <section class="card card-form" aria-labelledby="copies-title">

@@ -46,6 +46,20 @@
   text-decoration: underline;
 }
 
+/* Imprint / privacy policy links (Settings → Legal notices) – before the credit, on the left when both fit */
+.credit:has(.legal-links) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+.legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
 /* Club brand (logo or initial + name) */
 .brand {
   display: flex;
@@ -75,7 +89,7 @@
   display: inline-block;
   border-radius: 8px;
 }
-.brand-link:hover {
+.brand-link:hover, .brand-link:focus-visible {
   text-decoration: none;
 }
 
@@ -100,9 +114,6 @@
 .icon-btn:focus-visible {
   background: var(--surface-hover);
   color: var(--text);
-}
-.icon-btn:focus-visible {
-  outline-offset: 0;
 }
 .icon-btn .icon {
   width: 20px;

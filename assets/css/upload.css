@@ -7,8 +7,8 @@
     background: var(--surface-2); color: var(--muted); cursor: pointer; font-weight: 400 !important;
     transition: border-color .15s, background .15s;
 }
-.dropzone:focus-within { outline: 2px solid var(--primary-text); outline-offset: 2px; }
-.dropzone:hover, .dropzone:focus-within, .dropzone.is-dragover {
+.dropzone:has(:focus-visible) { outline: auto; } /* its file input is hidden – the zone gets the browser's ring */
+.dropzone:hover, .dropzone:focus-visible, .dropzone:focus-within, .dropzone.is-dragover {
     border-color: var(--primary); background: var(--primary-soft); color: var(--primary-text);
 }
 .dropzone.has-file { border-style: solid; border-color: var(--primary); }

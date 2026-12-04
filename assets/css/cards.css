@@ -17,7 +17,6 @@
     padding: 1rem 1.25rem; box-shadow: var(--shadow); color: var(--text); display: flex; flex-direction: column;
 }
 a.stat:hover, a.stat:focus-visible { border-color: var(--primary); text-decoration: none; }
-a.stat:focus-visible { outline-offset: 1px; border-radius: var(--radius); }
 .stat-value { font-size: 1.8rem; font-weight: 700; }
 .stat-label { color: var(--muted); font-size: .85rem; }
 
@@ -32,3 +31,21 @@ a.stat:focus-visible { outline-offset: 1px; border-radius: var(--radius); }
 
 /* Member detail view: member number + status above the card */
 .member-meta { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+
+/* Collapsible card (<details class="card collapsible">): the heading is the toggle, with a chevron that turns */
+.collapsible > summary {
+    list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    cursor: pointer; margin: -1.5rem; padding: 1.5rem; border-radius: var(--radius);
+}
+.collapsible > summary::-webkit-details-marker { display: none; }
+.collapsible > summary h2 { margin: 0; }
+.collapsible[open] > summary { margin-bottom: .25rem; }
+.collapsible-icon { color: var(--muted); transition: transform .2s ease; flex-shrink: 0; }
+.collapsible[open] .collapsible-icon { transform: rotate(90deg); }
+.collapsible > summary:hover .collapsible-icon, .collapsible > summary:focus-visible .collapsible-icon { color: var(--text); }
+@media (max-width: 600px) {
+    .collapsible > summary { margin: -1.1rem; padding: 1.1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .collapsible-icon { transition: none; }
+}

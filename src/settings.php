@@ -29,6 +29,16 @@ function set_setting(string $key, string $value): void
     settings_all(true);
 }
 
+/** Links to the library's legal pages: setting key => label (translation key). Set under Settings → Legal notices. */
+const LEGAL_LINKS = ['imprint_url' => 'Imprint', 'privacy_url' => 'Privacy policy'];
+
+/** Is this an absolute http(s) address (max. 500 characters)? */
+function valid_web_url(string $url): bool
+{
+    return mb_strlen($url) <= 500 && filter_var($url, FILTER_VALIDATE_URL) !== false
+        && in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true);
+}
+
 function club_name(): string
 {
     return setting('club_name', 'My Club');
@@ -37,7 +47,7 @@ function club_name(): string
 function logo_url(): ?string
 {
     $logo = setting('logo');
-    return $logo !== '' && is_file(UPLOAD_DIR . '/' . $logo) ? 'uploads/' . rawurlencode($logo) : null;
+    return $logo !== '' && is_file(UPLOAD_DIR . '/' . $logo) ? base_path() . 'uploads/' . rawurlencode($logo) : null;
 }
 
 /** Default accent colour = the brick red of the Librarious logo. */

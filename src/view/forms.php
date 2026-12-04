@@ -13,7 +13,7 @@ function form_section_start(string $title, string $description = '', int $level 
     ?>
     <div class="form-section">
         <div class="form-section-head">
-            <<?= $h ?>><?= e($title) ?></<?= $h ?>>
+            <?php if ($title !== ''): ?><<?= $h ?>><?= e($title) ?></<?= $h ?>><?php endif; ?>
             <?php if ($description !== ''): ?><p><?= e($description) ?></p><?php endif; ?>
         </div>
         <div class="form-grid">
@@ -27,6 +27,7 @@ function form_section_end(): void
 
 /**
  * Render a single form field. Width via 'span' (1–12 columns, default 6) or 'wide' => true (12).
+ * 'suggestions' => [...] offers values to pick from while typing (a <datalist>; free text stays possible).
  * Errors and help texts are linked via aria-describedby, invalid fields get aria-invalid.
  */
 function form_field(string $name, array $f, string $value, ?string $error = null): void
@@ -35,7 +36,8 @@ function form_field(string $name, array $f, string $value, ?string $error = null
     $describedBy = trim(($error ? $id . '_error ' : '') . (!empty($f['help']) ? $id . '_help' : ''));
     $attrs = (!empty($f['required']) ? ' required' : '')
            . ($error ? ' aria-invalid="true"' : '')
-           . ($describedBy !== '' ? ' aria-describedby="' . e($describedBy) . '"' : '');
+           . ($describedBy !== '' ? ' aria-describedby="' . e($describedBy) . '"' : '')
+           . (isset($f['placeholder']) ? ' placeholder="' . e($f['placeholder']) . '"' : '');
     $auto = match ($f['type']) {
         'password' => match (true) {
             str_contains($name, 'setup')                                => ' autocomplete="off"',
@@ -62,7 +64,10 @@ function form_field(string $name, array $f, string $value, ?string $error = null
                 <button type="button" class="btn" data-today="<?= e($id) ?>" aria-label="<?= e(t('Today') . ': ' . $f['label']) ?>"><?= e(t('Today')) ?></button>
             </div>
         <?php else: ?>
-            <input id="<?= e($id) ?>" type="<?= e($f['type']) ?>" name="<?= e($name) ?>" value="<?= e($value) ?>"<?= $attrs ?><?= $auto ?>>
+            <input id="<?= e($id) ?>" type="<?= e($f['type']) ?>" name="<?= e($name) ?>" value="<?= e($value) ?>"<?= $attrs ?><?= $auto ?><?= !empty($f['suggestions']) ? ' list="' . e($id) . '_list" autocomplete="off"' : '' ?>>
+            <?php if (!empty($f['suggestions'])): ?>
+                <datalist id="<?= e($id) ?>_list"><?php foreach ($f['suggestions'] as $s): ?><option value="<?= e($s) ?>"></option><?php endforeach; ?></datalist>
+            <?php endif; ?>
         <?php endif; ?>
         <?php if ($error): ?><div class="error" id="<?= e($id) ?>_error"><?= e($error) ?></div><?php endif; ?>
         <?php if (!empty($f['help'])): ?><div class="help" id="<?= e($id) ?>_help"><?= e($f['help']) ?></div><?php endif; ?>

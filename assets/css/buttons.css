@@ -14,20 +14,20 @@
     cursor: pointer; white-space: nowrap; text-decoration: none !important;
     transition: background .15s, border-color .15s, color .15s;
 }
-.btn:hover { background: var(--surface-hover); border-color: var(--control-border-hover); }
+.btn:hover, .btn:focus-visible { background: var(--surface-hover); border-color: var(--control-border-hover); }
 .btn:active { transform: translateY(1px); }
 
 .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-.btn-primary:hover {
+.btn-primary:hover, .btn-primary:focus-visible {
     background: color-mix(in srgb, var(--primary) 82%, #000);
     border-color: color-mix(in srgb, var(--primary) 82%, #000);
 }
 
 .btn-danger { background: var(--surface); border-color: var(--danger-border); color: var(--danger-text); }
-.btn-danger:hover { background: var(--danger-soft); border-color: var(--danger-text); }
+.btn-danger:hover, .btn-danger:focus-visible { background: var(--danger-soft); border-color: var(--danger-text); }
 
 .btn-ghost { border-color: transparent; background: transparent; }
-.btn-ghost:hover { background: var(--surface-hover); border-color: transparent; }
+.btn-ghost:hover, .btn-ghost:focus-visible { background: var(--surface-hover); border-color: transparent; }
 
 .btn-sm { padding: .3rem .65rem; font-size: .85rem; }
 .btn-block { width: 100%; }

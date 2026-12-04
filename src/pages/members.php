@@ -75,8 +75,8 @@ function sort_link(string $col, string $label, string $sort, string $dir, array 
 layout_header(t('Members'), 'members');
 ?>
 <div class="toolbar">
-    <form method="get" class="filters" role="search" aria-label="<?= e(t('Filter members')) ?>">
-        <input type="hidden" name="p" value="members">
+    <form method="get" action="<?= e(page_url('members')) ?>" class="filters" role="search" aria-label="<?= e(t('Filter members')) ?>">
+        <?= page_field('members') ?>
         <?php if ($retention): ?><input type="hidden" name="retention" value="due"><?php endif; ?>
         <label for="filter-q" class="visually-hidden"><?= e(t('Search')) ?></label>
         <input type="search" id="filter-q" name="q" value="<?= e($q) ?>" placeholder="<?= e(t('Search name, e-mail, city …')) ?>">

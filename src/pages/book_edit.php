@@ -6,14 +6,22 @@ defined('APP_ROOT') || exit; // only via index.php – never called directly
 // data and save) or edit an existing one. Only the services switched on under Settings are used (BOOK_SOURCES).
 // Administrators only (see page_allowed()).
 
-$id = (int)query('id');
-$title = $id ? find_title($id) : null;
-if ($id && !$title) {
+$title = requested_title();
+$id = $title ? (int)$title['id'] : 0;
+if (!$title && (query('id') !== '' || query('slug') !== '')) {
     flash('error', t('Book not found.'));
     redirect('books');
 }
+if ($title && !is_post() && query('slug') === '' && pretty_urls() && $title['slug']) {
+    redirect('book_edit', ['id' => $id]);
+}
 
 $fields = title_fields();
+$genres = genre_list();
+$fields['genre']['options'] = ['' => t('– no genre –')] + array_combine($genres, $genres);
+if (!$genres) {
+    $fields['genre']['help'] = t('No genres yet – set them up under Settings → Genres.');
+}
 $data = $title ?? array_fill_keys(array_keys($fields), '');
 $data = array_map(fn($v) => (string)$v, $data);
 $errors = [];
@@ -168,8 +176,8 @@ if (is_post()) {
 layout_header($title ? t('Edit: {title}', ['title' => title_label($title)]) : t('Add book'), 'books');
 
 if ($step === 'isbn'): ?>
-    <form method="get" class="card card-form">
-        <input type="hidden" name="p" value="book_edit">
+    <form method="get" action="<?= e(page_url('book_edit')) ?>" class="card card-form">
+        <?= page_field('book_edit') ?>
         <?php form_section_start(t('Look up by ISBN'), $online
             ? t('Type or scan the ISBN – title, author, publisher and cover are fetched online (sources: {sources}).', ['sources' => book_sources_label()])
             : t('Type or scan the ISBN – the catalogue is checked for it. Looking up book data online is switched off in the settings.')); ?>
@@ -184,8 +192,8 @@ if ($step === 'isbn'): ?>
     </form>
 
     <?php if ($online): ?>
-    <form method="get" class="card card-form mt">
-        <input type="hidden" name="p" value="book_edit">
+    <form method="get" action="<?= e(page_url('book_edit')) ?>" class="card card-form mt">
+        <?= page_field('book_edit') ?>
         <input type="hidden" name="search" value="1">
         <?php form_section_start(t('Search by title'), t('For books without an ISBN at hand. Pick the matching edition from the results.')); ?>
             <?php form_field('search_title', ['label' => t('Title'), 'type' => 'text', 'required' => true, 'span' => 6], $searchTitle, $errors['search_title'] ?? null); ?>
@@ -245,7 +253,7 @@ if ($step === 'isbn'): ?>
     <?php if ($errors): ?><div class="alert alert-error" role="alert"><?= e(t('Please correct the highlighted fields.')) ?></div><?php endif; ?>
 
     <?php form_section_start(t('Book')); ?>
-        <?php foreach (['isbn', 'title', 'subtitle', 'authors'] as $key): ?>
+        <?php foreach (['isbn', 'title', 'subtitle', 'authors', 'genre'] as $key): ?>
             <?php form_field($key, $fields[$key], $data[$key] ?? '', $errors[$key] ?? null); ?>
         <?php endforeach; ?>
     <?php form_section_end(); ?>

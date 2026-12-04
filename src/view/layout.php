@@ -14,7 +14,7 @@ defined('APP_ROOT') || exit; // only via index.php – never called directly
 const STYLESHEETS = [
     'fonts', 'tokens', 'tokens-dark', 'base', 'accessibility',
     'layout', 'sidebar', 'mobile-nav', 'auth',
-    'buttons', 'forms', 'upload', 'cards', 'tables', 'feedback', 'dialog', 'import', 'audit', 'books',
+    'buttons', 'forms', 'upload', 'cards', 'tables', 'feedback', 'dialog', 'import', 'audit', 'books', 'reader',
 ];
 
 /** Scripts (all small, independent, loaded with defer). */
@@ -24,7 +24,7 @@ const SCRIPTS = ['theme', 'confirm', 'forms', 'nav', 'upload', 'exposure'];
 function asset(string $path): string
 {
     $file = APP_ROOT . '/assets/' . $path;
-    return 'assets/' . $path . (is_file($file) ? '?v=' . filemtime($file) : '');
+    return base_path() . 'assets/' . $path . (is_file($file) ? '?v=' . filemtime($file) : '');
 }
 
 /** Theme chosen by the user (cookie set by assets/js/theme.js): 'light', 'dark' or '' = follow the system. */
@@ -34,7 +34,8 @@ function theme(): string
     return in_array($t, ['light', 'dark'], true) ? $t : '';
 }
 
-function html_head(string $title): void
+/** $css / $js: extra files in assets/ for one layout (e.g. the reader's slider), loaded after the common ones. */
+function html_head(string $title, array $css = [], array $js = []): void
 {
     ?><!DOCTYPE html>
 <html lang="<?= e(lang()) ?>"<?= theme() ? ' data-theme="' . theme() . '"' : '' ?> style="<?= e(accent_css()) ?>">
@@ -45,17 +46,23 @@ function html_head(string $title): void
     <meta name="color-scheme" content="<?= theme() ?: 'light dark' ?>">
     <meta name="theme-color" content="<?= e(primary_color()) ?>">
     <title><?= e($title) ?> · <?= e(club_name()) ?></title>
-    <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-<?php foreach (STYLESHEETS as $css): ?>
-    <link rel="stylesheet" href="<?= e(asset("css/$css.css")) ?>">
+    <link rel="preload" href="<?= e(base_path()) ?>assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<?php foreach (STYLESHEETS as $sheet): ?>
+    <link rel="stylesheet" href="<?= e(asset("css/$sheet.css")) ?>">
 <?php endforeach; ?>
-    <link rel="icon" type="image/png" href="assets/favicon/favicon-96x96.png" sizes="96x96">
-    <link rel="icon" type="image/svg+xml" href="assets/favicon/favicon.svg">
-    <link rel="shortcut icon" href="assets/favicon/favicon.ico">
-    <link rel="apple-touch-icon" sizes="180x180" href="assets/favicon/apple-touch-icon.png">
-    <link rel="manifest" href="assets/favicon/site.webmanifest">
-<?php foreach (SCRIPTS as $js): ?>
-    <script src="<?= e(asset("js/$js.js")) ?>" defer></script>
+<?php foreach ($css as $file): ?>
+    <link rel="stylesheet" href="<?= e(asset($file)) ?>">
+<?php endforeach; ?>
+    <link rel="icon" type="image/png" href="<?= e(asset('favicon/favicon-96x96.png')) ?>" sizes="96x96">
+    <link rel="icon" type="image/svg+xml" href="<?= e(asset('favicon/favicon.svg')) ?>">
+    <link rel="shortcut icon" href="<?= e(asset('favicon/favicon.ico')) ?>">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= e(asset('favicon/apple-touch-icon.png')) ?>">
+    <link rel="manifest" href="<?= e(asset('favicon/site.webmanifest')) ?>">
+<?php foreach (SCRIPTS as $script): ?>
+    <script src="<?= e(asset("js/$script.js")) ?>" defer></script>
+<?php endforeach; ?>
+<?php foreach ($js as $file): ?>
+    <script src="<?= e(asset($file)) ?>" defer></script>
 <?php endforeach; ?>
 </head>
 <?php
@@ -96,6 +103,20 @@ function credit(): string
          . '<span class="visually-hidden"> (' . e(t('opens in a new tab')) . ')</span></a>';
 }
 
+/** Links to the imprint and privacy policy, as far as they are set (Settings → Legal notices). Empty string if none. */
+function legal_links(): string
+{
+    $links = '';
+    foreach (LEGAL_LINKS as $key => $label) {
+        $href = setting($key);
+        if ($href !== '' && valid_web_url($href)) {
+            $links .= '<a href="' . e($href) . '" target="_blank" rel="noopener noreferrer">' . e(t($label))
+                    . '<span class="visually-hidden"> (' . e(t('opens in a new tab')) . ')</span></a>';
+        }
+    }
+    return $links === '' ? '' : '<nav class="legal-links" aria-label="' . e(t('Legal notices')) . '">' . $links . '</nav>';
+}
+
 /** Dark mode toggle button (state is handled by assets/js/theme.js). */
 function theme_toggle(string $extraClass = ''): string
 {
@@ -104,9 +125,16 @@ function theme_toggle(string $extraClass = ''): string
          . icon('moon', 'i-moon') . icon('sun', 'i-sun') . '</button>';
 }
 
-/** Header for pages behind the login. */
-function layout_header(string $title, string $active = ''): void
+/**
+ * Header for pages behind the login. Member accounts get the reader layout (src/view/reader.php).
+ * $showHeading = false: the page prints its own <h1> (reader layout only).
+ */
+function layout_header(string $title, string $active = '', bool $showHeading = true): void
 {
+    if (reader_mode()) {
+        reader_header($title, $active, $showHeading);
+        return;
+    }
     $user = current_user();
     // Menu: users only see what they are allowed to open (see page_allowed() in src/auth.php)
     $borrower = current_member() !== null;
@@ -122,6 +150,7 @@ function layout_header(string $title, string $active = ''): void
     $groups = [t('Library') => $library];
     $groups[t('Settings')] = is_admin() ? [
         'settings' => t('General'),
+        'genres'   => t('Genres'),
         'users'    => t('Users'),
         'log'      => t('Change log'),
         'account'  => t('My account'),
@@ -176,6 +205,10 @@ function layout_header(string $title, string $active = ''): void
 
 function layout_footer(): void
 {
+    if (reader_mode()) {
+        reader_footer();
+        return;
+    }
     ?>
     </main>
     <footer class="credit"><?= credit() ?></footer>
@@ -225,7 +258,7 @@ function auth_footer(): void
     ?>
     </main>
 </div>
-<footer class="credit"><?= credit() ?></footer>
+<footer class="credit"><?= legal_links() ?><?= credit() ?></footer>
 </body>
 </html>
 <?php

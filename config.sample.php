@@ -34,6 +34,11 @@ return [
     // are taken from the address in the visitor's request, which a visitor can choose freely.
     'base_url' => '',
 
+    // Short addresses (/books, /book/12) instead of index.php?p=…: detected automatically – they are used when the
+    // rewrite rules in .htaccess work (Apache with mod_rewrite). Only set true/false to override, e.g. true on nginx
+    // with equivalent rewrite rules. Old index.php?p=… links keep working either way.
+    // 'pretty_urls' => true,
+
     // Time zone for due dates, reminders and the change log, e.g. 'Europe/Berlin', 'Europe/Vienna', 'Europe/London'
     'timezone' => 'Europe/Berlin',
 
