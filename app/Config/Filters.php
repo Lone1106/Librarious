@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Config;
 
 use App\Filters\PageAccess;
-use App\Filters\LegacyUrls;
 use App\Filters\SecurityHeaders;
 use CodeIgniter\Config\Filters as BaseFilters;
 use CodeIgniter\Filters\CSRF;
@@ -23,7 +22,6 @@ class Filters extends BaseFilters
         'csrf'       => CSRF::class,
         'forcehttps' => ForceHTTPS::class,
         'headers'    => SecurityHeaders::class,
-        'legacyurls' => LegacyUrls::class,
         // Sign-in and permissions, with the page name as argument: 'auth:books' (see App\Filters\PageAccess)
         'auth' => PageAccess::class,
     ];
@@ -50,8 +48,7 @@ class Filters extends BaseFilters
      */
     public array $globals = [
         'before' => [
-            'legacyurls', // index.php?p=… links from older e-mails
-            'csrf',       // every form carries csrf_field()
+            'csrf', // every form carries csrf_field()
         ],
         'after' => [],
     ];

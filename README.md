@@ -133,7 +133,6 @@ writable/
   logs/                  error log (12 months)
 tests/                   PHPUnit tests
 bin/cron.php             cron job entry for hosts that run a script file
-docs/                    upgrade guide
 ```
 
 ## Good to know
@@ -147,7 +146,6 @@ docs/                    upgrade guide
 - **Add a member field:** a migration (`ALTER TABLE members ADD COLUMN …`), an entry in `MemberModel::FIELDS`, the
   label in `app/Language/de/App.php` – form, validation and CSV pick it up.
 - **Add a language:** copy `app/Language/de/App.php`, translate, add it to `LANGUAGES` in `app/Config/Constants.php`.
-- **Updating from the pre-CodeIgniter version** (`src/`, `config.php`): see [docs/UPGRADING.md](docs/UPGRADING.md).
 - **Third-party code:** CodeIgniter 4 (MIT), [Swiper](https://swiperjs.com) (MIT, bundled), [ZXing](https://github.com/zxing-js/library)
   (Apache-2.0, bundled – barcode scanning where the browser can't), [Lucide](https://lucide.dev) icons (ISC) – no CDN.
 

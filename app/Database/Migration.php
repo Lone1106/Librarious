@@ -10,7 +10,7 @@ use Throwable;
 /**
  * Base class of the Librarious migrations. The schema is written in plain SQLite SQL rather than with Forge: it uses
  * partial unique indexes (… WHERE status IN ('reserved', 'lent')) and COLLATE NOCASE columns, which Forge can't
- * express, and it has to match databases created before the move to CodeIgniter exactly.
+ * express.
  * Each migration runs in one transaction – it is applied completely or not at all.
  */
 abstract class Migration extends BaseMigration

@@ -1,5 +1,5 @@
 # Librarious – for hosts where the web root can't be set to the public/ folder.
-# Everything is forwarded to public/: the app code, the data in writable/ and config.php stay unreachable.
+# Everything is forwarded to public/: the app code, the data in writable/ and .env stay unreachable.
 # Better: point the web root (document root) of your domain to public/ – then this file isn't used at all.
 Options -Indexes
 

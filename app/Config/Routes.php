@@ -16,8 +16,6 @@ $page = static fn (string $name): array => ['filter' => 'auth:' . $name];
 
 // The site address itself: the catalogue for members, the dashboard for staff
 $routes->get('/', 'Home::index', $page('home'));
-// Old addresses (index.php?p=…) when the app folder itself is the web root and forwards to public/ – see App\Filters\LegacyUrls
-$routes->get('index.php', 'Home::index', $page('home'));
 
 // Signing in (no account needed)
 $routes->match(['GET', 'POST'], 'login', 'Login::login', $page('login'));
