@@ -347,9 +347,7 @@ a.shelf-more-card:hover .shelf-more-icon, a.shelf-more-card:focus-visible .shelf
 .reader-book-title { font-family: var(--serif); font-size: clamp(1.8rem, 3.5vw, 2.6rem); line-height: 1.1; margin: .25rem 0 1rem; }
 .book-detail-reader .book-subtitle { margin: -.5rem 0 .5rem; font-size: 1.15rem; }
 .book-detail-reader .book-authors { font-size: 1.05rem; color: var(--text-soft); }
-.book-detail-reader .borrow-box {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.1rem 1.25rem; margin: 1.5rem 0; max-width: 34rem;
-}
+.book-detail-reader .borrow-box { margin: 1.5rem 0; max-width: 34rem; }
 .book-detail-reader .borrow-box .btn-primary { padding: .65rem 1.5rem; font-size: 1rem; }
 .book-detail-reader .book-description { font-size: 1.02rem; line-height: 1.65; border-top: 0; padding-top: 0; }
 .book-detail-reader .info-list { padding: 1rem 0; border-block: 1px solid var(--border); max-width: 34rem; }
