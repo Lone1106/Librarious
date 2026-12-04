@@ -22,7 +22,7 @@ class SecurityHeaders implements FilterInterface
         'X-Content-Type-Options'  => 'nosniff',
         'Referrer-Policy'         => 'same-origin',
         'X-Robots-Tag'            => 'noindex, nofollow',
-        'Permissions-Policy'      => 'camera=(), microphone=(), geolocation=(), payment=()',
+        'Permissions-Policy'      => 'camera=(self), microphone=(), geolocation=(), payment=()',
         'Content-Security-Policy' => "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
             . "script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
     ];

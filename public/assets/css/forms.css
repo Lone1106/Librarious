@@ -22,7 +22,8 @@
 .card-form > .alert + .form-section { padding-top: .25rem; }
 .form-section-head h2, .form-section-head h3 { font-size: 1rem; margin: 0 0 .25rem; }
 .form-section-head p { margin: 0; color: var(--muted); font-size: .85rem; }
-.card-form { max-width: 1040px; }
+/* toolbar above form cards: text centred with the buttons */
+.toolbar-form { align-items: center; }
 
 /* Labels, help and error texts */
 .field label, .field .label { font-weight: 600; font-size: .9rem; }
@@ -73,6 +74,17 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 .input-group { display: flex; gap: .5rem; }
 .input-group input { flex: 1; min-width: 0; width: auto; }
 .input-group .btn { height: 42px; flex-shrink: 0; }
+/* button inside an input at its right end (form_field 'addon', e.g. the barcode scanner) – like the icon in the search bar */
+.input-inset { position: relative; }
+.input-inset:has(.input-inset-button:not([hidden])) input { padding-right: 3rem; }
+.input-inset-button {
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
+    width: 36px; height: 36px; padding: 0; border: 0; border-radius: calc(var(--radius) - 2px); background: none;
+    color: var(--text); cursor: pointer;
+}
+.input-inset-button[hidden] { display: none; }
+.input-inset-button:hover, .input-inset-button:focus-visible { background: var(--surface-hover); }
+.input-inset-button .icon { width: 20px; height: 20px; stroke-width: 2.2; }
 
 .checkbox, .radio { display: flex; align-items: center; gap: .5rem; font-weight: 400 !important; margin-top: .4rem; cursor: pointer; }
 .checkbox + .help { margin-left: calc(18px + .5rem); } /* explanation under a checkbox, aligned with its label */
@@ -80,6 +92,7 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 /* Action bar at the bottom of a form card */
 .form-actions { display: flex; gap: .5rem; align-items: center; margin-top: 1.5rem; flex-wrap: wrap; }
+.form-actions-hint { flex-basis: 100%; } /* explanation on its own line below the buttons */
 .form-actions.bar {
     margin: 1.25rem -1.5rem -1.5rem; padding: 1rem 1.5rem; border-top: 1px solid var(--border);
     background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius);

@@ -43,6 +43,7 @@ class AuditModel extends Model
         'user.created'          => 'User added',
         'user.deleted'          => 'User deleted',
         'user.role_changed'     => 'Role changed',
+        'user.notify_changed'   => 'Reservation e-mails changed',
         'settings.updated'      => 'Settings changed',
         'book.created'          => 'Book added',
         'book.updated'          => 'Book updated',
@@ -201,7 +202,7 @@ class AuditModel extends Model
                 'logo'      => t('Logo'), 'retention_years' => t('Retention period'), 'role' => t('Role'),
                 'imprint_url' => t('Imprint'), 'privacy_url' => t('Privacy policy'),
                 'name'        => t('Name'), 'books' => t('Books'), 'featured' => t('On start page'),
-                'icon'        => t('Icon'), 'color' => t('Colour'),
+                'icon'        => t('Icon'), 'color' => t('Colour'), 'notify_reservations' => t('Reservation e-mails'),
                 'source_dnb'  => t('German National Library'), 'source_openlibrary' => t('Open Library'),
                 'created'     => t('Added'), 'updated' => t('Updated'), 'skipped' => t('Skipped'), 'count' => t('Members'),
             ];

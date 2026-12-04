@@ -28,19 +28,41 @@ use App\Libraries\BookData;
 <?= $this->extend('layouts/staff') ?>
 <?= $this->section('content') ?>
 <?php if ($step === 'isbn'): ?>
+    <?php // Entering manually is the alternative to both look-ups below, so it sits above them ?>
+    <div class="toolbar toolbar-form">
+        <p class="muted intro"><?= esc($online ? t('Look the book up by ISBN or title – or enter it manually.') : t('Look the book up by ISBN – or enter it manually.')) ?></p>
+        <div class="actions">
+            <a class="btn" href="<?= esc(url('book_edit', ['manual' => 1])) ?>"><?= esc(t('Enter manually')) ?></a>
+        </div>
+    </div>
     <form method="get" action="<?= esc(page_url('book_edit')) ?>" class="card card-form">
         <?= form_section_start(t('Look up by ISBN'), $online
             ? t('Type or scan the ISBN – title, author, publisher and cover are fetched online (sources: {sources}).', ['sources' => BookData::sourcesLabel()])
             : t('Type or scan the ISBN – the catalogue is checked for it. Looking up book data online is switched off in the settings.')) ?>
+            <?php // Scan button inside the field – scans the barcode with the camera (assets/js/scan.js shows it on phones and tablets with a camera) ?>
             <?= form_field('isbn', ['label' => t('ISBN'), 'type' => 'text', 'required' => true, 'span' => 12,
-                'help' => t('ISBN-10 or ISBN-13, with or without hyphens. A barcode scanner works too.')], $isbnInput, $errors['lookup_isbn'] ?? null) ?>
+                'help'  => t('ISBN-10 or ISBN-13, with or without hyphens. A barcode scanner works too.'),
+                'addon' => '<button type="button" class="input-inset-button" data-isbn-scan="isbn" hidden aria-label="' . esc(t('Scan with camera')) . '" title="' . esc(t('Scan with camera')) . '">'
+                    . icon('scan-line') . '</button>',
+            ], $isbnInput, $errors['lookup_isbn'] ?? null) ?>
         <?= form_section_end() ?>
         <div class="form-actions bar">
             <button type="submit" class="btn btn-primary"><?= icon('search') ?> <?= esc(t('Look up')) ?></button>
-            <a class="btn" href="<?= esc(url('book_edit', ['manual' => 1])) ?>"><?= esc(t('Enter manually')) ?></a>
             <a class="btn btn-ghost" href="<?= esc(url('books')) ?>"><?= esc(t('Cancel')) ?></a>
         </div>
     </form>
+    <dialog class="dialog scan-dialog" data-scan-dialog aria-labelledby="scan-title" data-zxing="<?= esc(asset('vendor/zxing/zxing.min.js')) ?>"
+            data-msg-denied="<?= esc(t('No access to the camera. Allow it in your browser settings, or type the ISBN.')) ?>"
+            data-msg-error="<?= esc(t('The camera could not be started. Please type the ISBN.')) ?>">
+        <div class="dialog-body">
+            <h2 id="scan-title" class="dialog-title"><?= esc(t('Scan barcode')) ?></h2>
+            <div class="scan-view"><video muted playsinline aria-hidden="true"></video><span class="scan-frame" aria-hidden="true"></span></div>
+            <p class="small muted mt" data-scan-status role="status"><?= esc(t('Hold the barcode on the back of the book inside the frame.')) ?></p>
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-ghost" data-scan-cancel><?= esc(t('Cancel')) ?></button>
+        </div>
+    </dialog>
 
     <?php if ($online): ?>
     <form method="get" action="<?= esc(page_url('book_edit')) ?>" class="card card-form mt">

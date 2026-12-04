@@ -72,7 +72,7 @@
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="featured">
             <button type="submit" class="btn btn-primary"><?= esc(t('Save start page genres')) ?></button>
-            <span class="muted small"><?= esc(t('At most {max}.', ['max' => $max])) ?></span>
+            <span class="muted small form-actions-hint"><?= esc(t('At most {max}.', ['max' => $max])) ?></span>
         </form>
     <?php endif; ?>
 </div>

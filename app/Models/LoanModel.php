@@ -267,6 +267,7 @@ class LoanModel extends Model
             'lines' => [t('you have reserved "{title}". Please pick it up by {date}; after that the reservation expires.',
                 ['title' => TitleModel::label($title), 'date' => format_date($pickup)])],
         ]);
+        $this->notifyAdmins($member, $title, $pickup);
 
         return $result;
     }
@@ -374,6 +375,34 @@ class LoanModel extends Model
     }
 
     // ------------------------------------------------------------------------------------------- mails and housekeeping
+
+    /**
+     * A new reservation: a mail to the administrators who chose to get one (Settings → Users). Failures are logged,
+     * the reservation stands either way.
+     */
+    private function notifyAdmins(array $member, array $title, string $pickup): void
+    {
+        $content = [
+            'title'    => t('New reservation'),
+            'greeting' => t('Hello,'),
+            'lines'    => [t('{member} (no. {no}) has reserved "{title}". Pick up by {date}.', [
+                'member' => MemberModel::displayName($member), 'no' => (string) $member['member_no'],
+                'title'  => TitleModel::label($title), 'date' => format_date($pickup),
+            ])],
+            'button'   => [t('Show reservations'), page_url('loans', ['view' => 'reserved'])],
+            'note'     => t('You get this e-mail because it is switched on for you under Settings → Users.'),
+        ];
+        foreach (model(UserModel::class)->reservationRecipients() as $email) {
+            if (! valid_email((string) $email)) {
+                continue;
+            }
+            try {
+                service('mailer')->send($email, t('New reservation: {title}', ['title' => TitleModel::label($title)]), $content);
+            } catch (Throwable $ex) {
+                log_error('Sending the reservation notice to an administrator failed', $ex);
+            }
+        }
+    }
 
     /** Send a mail to a member (if they have an address). Failures are logged, never shown – returns success. */
     public function notifyMember(array $member, string $subject, array $content): bool

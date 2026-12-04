@@ -10,7 +10,7 @@
  */
 $stylesheets = ['fonts', 'tokens', 'tokens-dark', 'base', 'accessibility', 'layout', 'sidebar', 'mobile-nav', 'auth',
     'buttons', 'forms', 'upload', 'cards', 'tables', 'feedback', 'dialog', 'import', 'audit', 'books', 'reader'];
-$scripts = ['theme', 'confirm', 'forms', 'nav', 'upload', 'exposure'];
+$scripts = ['theme', 'confirm', 'forms', 'nav', 'upload', 'exposure', 'scan'];
 ?><!DOCTYPE html>
 <html lang="<?= esc(ui_lang()) ?>"<?= theme() ? ' data-theme="' . theme() . '"' : '' ?> style="<?= esc(accent_css()) ?>">
 <head>

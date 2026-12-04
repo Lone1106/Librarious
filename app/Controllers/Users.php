@@ -12,6 +12,7 @@ use App\Models\UserModel;
  * Staff users: administrators and read-only users. Adding, deleting and changing roles require the current password,
  * so a hijacked session alone can't create a backdoor account, promote one or remove the real administrators.
  * Administrators only. Members get their accounts on their page (MemberAccounts).
+ * Also here: which administrators get an e-mail for every new reservation (LoanModel::notifyAdmins()).
  */
 class Users extends BaseController
 {
@@ -22,6 +23,19 @@ class Users extends BaseController
 
         if ($this->isPost()) {
             $action = post('action');
+
+            // Who gets an e-mail for every new reservation: the checked administrators
+            if ($action === 'notify') {
+                $ids = array_values(array_filter(array_map('intval', (array) ($this->request->getPost('notify') ?? []))));
+                [$before, $after] = $users->setReservationRecipients($ids);
+                if ($before !== $after) {
+                    audit('user.notify_changed', null, null, null, ['notify_reservations' => [implode(', ', $before), implode(', ', $after)]]);
+                }
+                flash('success', t('Reservation e-mails saved.'));
+
+                return $this->redirectTo('users');
+            }
+
             $target = in_array($action, ['delete', 'role'], true) ? $users->findUser((int) post('id')) : null;
             if ($target && $target['role'] === 'member') {
                 $target = null; // member accounts are managed on the member's page

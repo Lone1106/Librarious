@@ -17,11 +17,12 @@ Apache, upload via FTP, done.
 
 ## Features
 
-- **Catalogue** – add books by ISBN (typed or scanned); data and cover come from DNB / Open Library. Several copies
+- **Catalogue** – add books by ISBN (typed, barcode scanner or phone camera); data and cover come from DNB / Open Library. Several copies
   per title, genres with their own icon and colour, search by title, author, ISBN or inventory number.
 - **Lending** – members reserve online, staff hand out and take back at the counter; extend, overdue list, configurable
   loan period, pickup period and limit.
 - **Automatic e-mails** – reservation confirmation, due-date reminder, overdue notice; unclaimed reservations expire.
+  Administrators can get a mail for every new reservation (*Settings → Users*, checkbox per admin).
 - **Members** – sign in with an e-mail code (no password), stay signed in for 30 days, browse, reserve, see their loans.
   Members' start page shows up to 7 genre tiles chosen by administrators.
 - **Staff** – password + e-mail code (2FA); roles *Administrator* and *Read-only*.
@@ -118,8 +119,8 @@ docs/                    upgrade guide
   label in `app/Language/de/App.php` – form, validation and CSV pick it up.
 - **Add a language:** copy `app/Language/de/App.php`, translate, add it to `LANGUAGES` in `app/Config/Constants.php`.
 - **Updating from the pre-CodeIgniter version** (`src/`, `config.php`): see [docs/UPGRADING.md](docs/UPGRADING.md).
-- **Third-party code:** CodeIgniter 4 (MIT), [Swiper](https://swiperjs.com) (MIT, bundled), [Lucide](https://lucide.dev)
-  icons (ISC) – no CDN.
+- **Third-party code:** CodeIgniter 4 (MIT), [Swiper](https://swiperjs.com) (MIT, bundled), [ZXing](https://github.com/zxing-js/library)
+  (Apache-2.0, bundled – barcode scanning where the browser can't), [Lucide](https://lucide.dev) icons (ISC) – no CDN.
 
 ---
 

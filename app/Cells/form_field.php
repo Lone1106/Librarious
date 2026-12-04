@@ -1,7 +1,7 @@
 <?php
 /**
  * @var string      $name
- * @var array       $field
+ * @var array       $field         label, type, … – 'addon': HTML of a button inside the input (right end)
  * @var string      $value
  * @var string|null $error
  * @var string      $id
@@ -19,6 +19,11 @@
                 <option value="<?= esc((string) $key) ?>"<?= (string) $key === $value ? ' selected' : '' ?><?= isset($field['option_lang'][$key]) ? ' lang="' . esc($field['option_lang'][$key]) . '"' : '' ?>><?= esc($label) ?></option>
             <?php endforeach; ?>
         </select>
+    <?php elseif (! empty($field['addon'])): // a button inside the input at its right end (HTML from the page, e.g. the barcode scanner) ?>
+        <div class="input-inset">
+            <input id="<?= esc($id) ?>" type="<?= esc($field['type']) ?>" name="<?= esc($name) ?>" value="<?= esc($value) ?>"<?= $attributes ?><?= $autocomplete ?>>
+            <?= $field['addon'] ?>
+        </div>
     <?php elseif (! empty($field['today_button'])): ?>
         <div class="input-group">
             <input id="<?= esc($id) ?>" type="<?= esc($field['type']) ?>" name="<?= esc($name) ?>" value="<?= esc($value) ?>"<?= $attributes ?>>
