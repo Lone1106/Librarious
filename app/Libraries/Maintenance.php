@@ -18,7 +18,7 @@ use Throwable;
  * Housekeeping that would normally be a cron job. Runs at most once per hour, triggered by a normal page request of
  * a signed-in user (see App\Filters\PageAccess) – so it works on simple webhosting without cron. It runs after that
  * user's page has been sent, so nobody waits for its e-mails.
- * With a cron job (php spark librarious:maintenance, or cron.php) it runs on time even when nobody visits – the visits
+ * With a cron job (php spark librarious:maintenance, or bin/cron.php) it runs on time even when nobody visits – the visits
  * then rarely find anything left to do.
  */
 final class Maintenance

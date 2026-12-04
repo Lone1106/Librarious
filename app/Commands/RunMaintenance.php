@@ -12,7 +12,7 @@ use Throwable;
 /**
  * The hourly housekeeping (reminders, overdue notices, expired reservations, clean-up) from a cron job:
  *   php spark librarious:maintenance
- * or, for cron managers that only run a script file (e.g. Hetzner konsoleH): php cron.php
+ * or, for cron managers that only run a script file (e.g. Hetzner konsoleH): php bin/cron.php
  * Without a cron job the housekeeping still runs – triggered by signed-in visitors (see App\Libraries\Maintenance).
  */
 class RunMaintenance extends BaseCommand

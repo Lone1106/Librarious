@@ -67,10 +67,10 @@ A cron job makes them punctual:
 | Host | Set up |
 |---|---|
 | Command line / crontab | `0 * * * * php /path/to/app/spark librarious:maintenance` |
-| Hetzner (konsoleH → *Cronjob-Manager*) | Interpreter: PHP (same version as the site), script: `/usr/www/users/<ftp-user>/<app folder>/cron.php`, hourly |
-| Other cron managers that run a script file | the same `cron.php` |
+| Hetzner (konsoleH → *Cronjob-Manager*) | Interpreter: PHP (same version as the site), script: `/usr/www/users/<ftp-user>/<app folder>/bin/cron.php`, hourly |
+| Other cron managers that run a script file | the same `bin/cron.php` |
 
-`cron.php` lies outside `public/` and refuses to run from the web. A run is skipped if the housekeeping ran less than
+`bin/cron.php` lies outside `public/` and refuses to run from the web. A run is skipped if the housekeeping ran less than
 5 minutes before; the visitor-triggered runs keep working alongside.
 
 ### Test version
@@ -120,7 +120,7 @@ writable/
   data/                  SQLite database
   logs/                  error log (12 months)
 tests/                   PHPUnit tests
-cron.php                 cron job entry for hosts that run a script file
+bin/cron.php             cron job entry for hosts that run a script file
 docs/                    upgrade guide
 ```
 
