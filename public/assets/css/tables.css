@@ -36,18 +36,3 @@
 /* Action cell with several small forms (users, recycle bin) */
 .nowrap { white-space: nowrap; }
 .table td.nowrap > * + * { margin-left: .35rem; }
-
-/* "Change role": click the role badge, a small form opens below it in the same cell */
-.role-details > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: .5rem; border-radius: 6px; }
-.role-details > summary::-webkit-details-marker { display: none; }
-.role-change { font-size: .8rem; color: var(--primary-text); }
-.role-details > summary:hover .role-change, .role-details > summary:focus-visible .role-change { text-decoration: underline; }
-.inline-form, .table form.inline-form {
-    display: flex; flex-direction: column; align-items: stretch; gap: .35rem; width: 240px; margin: .6rem 0 .25rem;
-    padding: .75rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
-}
-.inline-form label { font-size: .8rem; font-weight: 600; }
-.inline-form .btn { align-self: flex-start; margin-top: .25rem; }
-.inline-form { text-align: left; }
-.right .inline-form { margin-left: auto; }
-.inline-actions { display: flex; flex-wrap: wrap; gap: .5rem; }

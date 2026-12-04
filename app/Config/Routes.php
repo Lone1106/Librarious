@@ -52,6 +52,7 @@ $routes->match(['GET', 'POST'], 'genre-edit', 'Genres::edit', $page('genre_edit'
 $routes->match(['GET', 'POST'], 'genre-edit/(:num)', 'Genres::edit/$1', $page('genre_edit'));
 $routes->match(['GET', 'POST'], 'users', 'Users::index', $page('users'));
 $routes->match(['GET', 'POST'], 'user-new', 'Users::create', $page('user_new'));
+$routes->match(['GET', 'POST'], 'user-edit/(:num)', 'Users::edit/$1', $page('user_edit'));
 $routes->match(['GET', 'POST'], 'account', 'Account::index', $page('account'));
 $routes->match(['GET', 'POST'], 'member-preview', 'Account::memberView', $page('member_preview'));
 $routes->get('log', 'Log::index', $page('log'));

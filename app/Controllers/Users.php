@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Libraries\Auth;
+use App\Models\AuditModel;
 use App\Models\LoanModel;
 use App\Models\UserModel;
 
@@ -21,69 +22,104 @@ class Users extends BaseController
         $users = model(UserModel::class);
         $me    = $this->auth->user();
 
-        if ($this->isPost()) {
-            $action = post('action');
-
-            // Who gets an e-mail for every new reservation: the checked administrators
-            if ($action === 'notify') {
-                $ids = array_values(array_filter(array_map('intval', (array) ($this->request->getPost('notify') ?? []))));
-                [$before, $after] = $users->setReservationRecipients($ids);
-                if ($before !== $after) {
-                    audit('user.notify_changed', null, null, null, ['notify_reservations' => [implode(', ', $before), implode(', ', $after)]]);
-                }
-                flash('success', t('Reservation e-mails saved.'));
-
-                return $this->redirectTo('users');
+        // Who gets an e-mail for every new reservation: the checked administrators
+        if ($this->isPost() && post('action') === 'notify') {
+            $ids = array_values(array_filter(array_map('intval', (array) ($this->request->getPost('notify') ?? []))));
+            [$before, $after] = $users->setReservationRecipients($ids);
+            if ($before !== $after) {
+                audit('user.notify_changed', null, null, null, ['notify_reservations' => [implode(', ', $before), implode(', ', $after)]]);
             }
+            flash('success', t('Reservation e-mails saved.'));
 
-            $target = in_array($action, ['delete', 'role'], true) ? $users->findUser((int) post('id')) : null;
-            if ($target && $target['role'] === 'member') {
-                $target = null; // member accounts are managed on the member's page
-            }
-            if ($target && (int) $target['id'] === (int) $me['id']) {
-                flash('error', t('You cannot change or delete your own account here.'));
-
-                return $this->redirectTo('users');
-            }
-
-            if ($action === 'delete' && $target) {
-                if (! $this->auth->verifyCurrentPassword(post_raw('current_password'))) {
-                    flash('error', t('Your current password is incorrect.'));
-
-                    return $this->redirectTo('users');
-                }
-                $users->remove((int) $target['id']);
-                audit('user.deleted', 'user', (int) $target['id'], $target['name']);
-                // Linked to a member? Without the account, nobody can pick up or cancel its reservations online
-                if ($target['member_id']) {
-                    model(LoanModel::class)->cancelMemberReservations((int) $target['member_id']);
-                }
-                flash('success', t('User "{name}" deleted.', ['name' => $target['name']]));
-
-                return $this->redirectTo('users');
-            }
-
-            if ($action === 'role' && $target) {
-                $role = post('role');
-                if (! isset(Auth::ROLES[$role])) {
-                    flash('error', t('Invalid selection.'));
-                } elseif (! $this->auth->verifyCurrentPassword(post_raw('current_password'))) {
-                    flash('error', t('Your current password is incorrect.'));
-                } elseif ($role !== $target['role']) {
-                    $users->setFields((int) $target['id'], ['role' => $role]);
-                    audit('user.role_changed', 'user', (int) $target['id'], $target['name'], ['role' => [$target['role'], $role]]);
-                    flash('success', t('{name} is now: {role}.', ['name' => $target['name'], 'role' => Auth::roleLabel($role)]));
-                }
-
-                return $this->redirectTo('users');
-            }
+            return $this->redirectTo('users');
         }
 
         return view('pages/users', [
-            'title'       => t('Users'),
+            'title'  => t('Users'),
+            'active' => 'users',
+            'me'     => $me,
+            'users'  => $users->staff(),
+        ]);
+    }
+
+    /**
+     * Edit another staff user: name, e-mail, role – or delete them. Your own account is changed under "My account",
+     * member accounts on the member's page.
+     */
+    public function edit(?string $id = null)
+    {
+        $users  = model(UserModel::class);
+        $me     = $this->auth->user();
+        $target = $id !== null ? $users->findUser((int) $id) : null;
+        if (! $target || $target['role'] === 'member') {
+            flash('error', t('User not found.'));
+
+            return $this->redirectTo('users');
+        }
+        if ((int) $target['id'] === (int) $me['id']) {
+            return $this->redirectTo('account');
+        }
+
+        $v      = ['name' => $target['name'], 'email' => $target['email'], 'role' => $target['role']];
+        $errors = [];
+
+        if ($this->isPost()) {
+            $passwordOk = $this->auth->verifyCurrentPassword(post_raw('current_password'));
+
+            if (post('action') === 'delete') {
+                if (! $passwordOk) {
+                    $errors['current_password'] = t('Your current password is incorrect.');
+                } else {
+                    $users->remove((int) $target['id']);
+                    audit('user.deleted', 'user', (int) $target['id'], $target['name']);
+                    // Linked to a member? Without the account, nobody can pick up or cancel its reservations online
+                    if ($target['member_id']) {
+                        model(LoanModel::class)->cancelMemberReservations((int) $target['member_id']);
+                    }
+                    flash('success', t('User "{name}" deleted.', ['name' => $target['name']]));
+
+                    return $this->redirectTo('users');
+                }
+            } else {
+                $v      = ['name' => post('name'), 'email' => mb_strtolower(post('email')), 'role' => post('role')];
+                $errors = $this->validationErrors($v + ['id' => (string) $target['id']], [
+                    'name'  => ['rules' => 'required|max_length[120]', 'errors' => array_fill_keys(['required', 'max_length'], t('Please enter a name.'))],
+                    'email' => ['rules' => 'valid_email|is_unique[users.email,id,{id}]', 'errors' => [
+                        'valid_email' => t('Please enter a valid e-mail address.'),
+                        'is_unique'   => t('A user with this e-mail already exists.'),
+                    ]],
+                    'role'  => ['rules' => 'in_list[' . implode(',', array_keys(Auth::ROLES)) . ']', 'errors' => ['in_list' => t('Invalid selection.')]],
+                    'id'    => 'is_natural', // CodeIgniter validates placeholder values too
+                ]);
+                if (! $passwordOk) {
+                    $errors['current_password'] = t('Your current password is incorrect.');
+                }
+
+                if (! $errors) {
+                    $fields = $v;
+                    if ($v['role'] !== 'admin') {
+                        $fields['notify_reservations'] = 0; // reservation e-mails are for administrators only
+                    }
+                    $users->setFields((int) $target['id'], $fields);
+                    if ($diff = AuditModel::diff($target, $v, ['name', 'email'])) {
+                        audit('user.updated', 'user', (int) $target['id'], $v['name'], $diff);
+                    }
+                    if ($v['role'] !== $target['role']) {
+                        audit('user.role_changed', 'user', (int) $target['id'], $v['name'], ['role' => [$target['role'], $v['role']]]);
+                    }
+                    flash('success', t('User "{name}" saved.', ['name' => $v['name']]));
+
+                    return $this->redirectTo('users');
+                }
+            }
+        }
+
+        return view('pages/user_edit', [
+            'title'       => t('Edit: {name}', ['name' => $target['name']]),
             'active'      => 'users',
-            'me'          => $me,
-            'users'       => $users->staff(),
+            'target'      => $target,
+            'v'           => $v,
+            'errors'      => $errors,
             'roleOptions' => array_map('t', Auth::ROLES),
         ]);
     }
