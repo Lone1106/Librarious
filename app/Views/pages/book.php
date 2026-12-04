@@ -46,7 +46,7 @@ $id = (int) $book['id'];
             <h1 class="reader-book-title"><?= esc($book['title']) ?></h1>
         <?php endif; ?>
         <?php if ($book['subtitle']): ?><p class="book-subtitle"><?= esc($book['subtitle']) ?></p><?php endif; ?>
-        <?php if ($book['authors']): ?><p class="book-authors"><?= esc($book['authors']) ?></p><?php endif; ?>
+        <?php if ($reader && $book['authors']): ?><p class="book-authors"><?= esc($book['authors']) ?></p><?php endif; ?>
 
         <div class="borrow-box">
             <?php if ($myLoan && $myLoan['status'] === 'reserved'): ?>
@@ -88,6 +88,8 @@ $id = (int) $book['id'];
         </div>
 
         <dl class="info-list">
+            <?php // Staff view: the author is one of the details (members see it under the title) ?>
+            <?php if (! $reader && $book['authors']): ?><dt><?= esc(t('Author')) ?></dt><dd><?= esc($book['authors']) ?></dd><?php endif; ?>
             <?php foreach (['genre' => t('Genre'), 'isbn' => t('ISBN'), 'publisher' => t('Publisher'), 'published' => t('Published'), 'pages' => t('Pages'), 'language' => t('Language')] as $key => $label): ?>
                 <?php if ((string) $book[$key] !== ''): ?>
                     <dt><?= esc($label) ?></dt><dd><?= esc($book[$key]) ?></dd>

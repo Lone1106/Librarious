@@ -22,4 +22,5 @@
 
 /* Test version: next to every disabled form (assets/js/testmode.js) */
 .test-mode-note { flex-basis: 100%; grid-column: 1 / -1; margin: .5rem 0; font-size: .85rem; color: var(--muted); }
+.form-actions > .test-mode-note { margin: .1rem 0 0; }
 .test-mode-note::before { content: "🔒 "; }

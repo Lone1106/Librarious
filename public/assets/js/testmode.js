@@ -18,7 +18,9 @@
         p.className = 'test-mode-note';
         p.textContent = text;
         if (container.tagName === 'FORM') {
-            container.appendChild(p);
+            // Inside the form's action bar, if it has one – the bar ends flush with the card, a note after it would be cut off
+            var bars = container.querySelectorAll(':scope > .form-actions');
+            (bars.length ? bars[bars.length - 1] : container).appendChild(p);
         } else {
             container.parentNode.insertBefore(p, container);
         }
