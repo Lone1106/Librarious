@@ -134,6 +134,12 @@ class MemberModel extends Model
         return (string) ((int) ($row['max_no'] ?? 0) + 1);
     }
 
+    /** Is the member number in use – by any member, also in the recycle bin or anonymised? */
+    public function memberNoTaken(string $no): bool
+    {
+        return $this->withDeleted()->where('member_no', $no)->countAllResults() > 0;
+    }
+
     /** All members with a member number (CSV import matches by it), also those in the recycle bin. */
     public function withMemberNo(): array
     {

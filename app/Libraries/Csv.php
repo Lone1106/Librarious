@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Libraries;
 
 use App\Models\MemberModel;
-use CodeIgniter\Database\Exceptions\DatabaseException;
 use DateTime;
 use RuntimeException;
 
@@ -358,18 +357,14 @@ final class Csv
             foreach ($plan['create'] as $data) {
                 if ($data['member_no'] === '') {
                     $data['member_no'] = $members->nextMemberNo();
-                }
-
-                try {
-                    $members->saveMember($data);
-                    $created++;
-                } catch (DatabaseException $ex) {
-                    // Member number taken in the meantime (unique index) → leave that row out
-                    if (! str_contains($ex->getMessage(), 'UNIQUE')) {
-                        throw $ex;
-                    }
+                } elseif ($members->memberNoTaken($data['member_no'])) {
+                    // Number taken since the preview → leave that row out. Checked beforehand: inside a transaction
+                    // CodeIgniter doesn't throw on the unique index, the insert just fails and returns false.
                     $skipped++;
+
+                    continue;
                 }
+                $members->saveMember($data) > 0 ? $created++ : $skipped++;
             }
             audit('members.imported', null, null, $plan['filename'] ?? null, ['created' => $created, 'updated' => $updated, 'skipped' => $skipped]);
 
