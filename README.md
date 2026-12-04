@@ -9,7 +9,7 @@ Apache, upload via FTP, done.
 | Needs | Doesn't need |
 |---|---|
 | PHP ≥ 8.2 with `sqlite3`, `intl`, `mbstring` | A database server – everything lives in one SQLite file |
-| Apache with `.htaccess` | Node, a build step, cron jobs |
+| Apache with `.htaccess` | Node, a build step, cron jobs (optional, see below) |
 | Writable `writable/` and `public/uploads/` | Composer or a command line on the server |
 | Composer once, on your computer | CDNs, Google Fonts, tracking |
 | Mail via PHP `mail()` or SMTP | |
@@ -58,6 +58,21 @@ ddev exec vendor/bin/phpunit                         # tests
 
 Database migrations run automatically with the first request after an update.
 
+### Cron job (optional, recommended)
+
+Reminders, overdue notices, expiring reservations and clean-up run in an hourly housekeeping. Without a cron job it
+is started by signed-in visitors – at most once an hour, so when nobody visits, mails go out late (never skipped).
+A cron job makes them punctual:
+
+| Host | Set up |
+|---|---|
+| Command line / crontab | `0 * * * * php /path/to/app/spark librarious:maintenance` |
+| Hetzner (konsoleH → *Cronjob-Manager*) | Interpreter: PHP (same version as the site), script: `/usr/www/users/<ftp-user>/<app folder>/cron.php`, hourly |
+| Other cron managers that run a script file | the same `cron.php` |
+
+`cron.php` lies outside `public/` and refuses to run from the web. A run is skipped if the housekeeping ran less than
+5 minutes before; the visitor-triggered runs keep working alongside.
+
 ### Test version
 
 Set `librarious.testMode = true` in `.env` (set it back to `false` – don't delete the line) for a copy others can try:
@@ -91,7 +106,8 @@ app/
   Config/Routes.php      addresses and who may open them
   Controllers/           one controller per page
   Models/                database access, one model per table
-  Libraries/             sign-in, mail, book data, CSV, genre styles …
+  Libraries/             sign-in, mail, book data, CSV, genre styles, housekeeping …
+  Commands/              spark commands (librarious:maintenance)
   Views/                 templates (layouts/, pages/, reader/, auth/, emails/)
   Cells/                 reusable view components
   Database/Migrations/   database schema (runs automatically)
@@ -104,6 +120,7 @@ writable/
   data/                  SQLite database
   logs/                  error log (12 months)
 tests/                   PHPUnit tests
+cron.php                 cron job entry for hosts that run a script file
 docs/                    upgrade guide
 ```
 

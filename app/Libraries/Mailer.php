@@ -60,6 +60,11 @@ final class Mailer
         if (! empty($content['button'])) {
             $message .= ' ' . t('Link: {url}', ['url' => $content['button'][1]]);
         }
+        if (is_cli()) {
+            log_message('info', $message); // cron job: nobody to show it to
+
+            return;
+        }
         flash('info', $message);
     }
 

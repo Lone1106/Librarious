@@ -18,6 +18,8 @@ use Throwable;
  * Housekeeping that would normally be a cron job. Runs at most once per hour, triggered by a normal page request of
  * a signed-in user (see App\Filters\PageAccess) – so it works on simple webhosting without cron. It runs after that
  * user's page has been sent, so nobody waits for its e-mails.
+ * With a cron job (php spark librarious:maintenance, or cron.php) it runs on time even when nobody visits – the visits
+ * then rarely find anything left to do.
  */
 final class Maintenance
 {
@@ -25,6 +27,7 @@ final class Maintenance
     public const MAX_MAILS         = 25; // reminder/overdue e-mails per run – the rest follow with the next run
     public const MAX_MAIL_FAILURES = 3;  // no more e-mails in this run after this many failed ones
     public const LOG_KEEP_MONTHS   = 12; // error log files are kept this long
+    public const CRON_GAP          = 300; // a cron run is skipped if the housekeeping ran less than this ago (seconds)
 
     private static bool $scheduled = false;
 
@@ -58,11 +61,15 @@ final class Maintenance
         });
     }
 
-    public static function run(): void
+    /**
+     * Run the housekeeping unless it ran less than $gap seconds ago (visits: an hour; cron: CRON_GAP – so an hourly cron
+     * job isn't skipped because a visit came first). Returns whether it ran.
+     */
+    public static function run(int $gap = self::INTERVAL): bool
     {
-        if (time() - (int) setting('maintenance_at', '0') < self::INTERVAL
-            || ! model(SettingModel::class)->claimMaintenance(time(), self::INTERVAL)) {
-            return;
+        if (time() - (int) setting('maintenance_at', '0') < $gap
+            || ! model(SettingModel::class)->claimMaintenance(time(), $gap)) {
+            return false;
         }
         $system   = ['id' => null, 'name' => 'System'];
         $members  = model(MemberModel::class);
@@ -96,6 +103,8 @@ final class Maintenance
         // 5. Old error log files and backup copies left behind
         self::cleanupLogs();
         self::cleanupBackups();
+
+        return true;
     }
 
     /** Delete log files older than LOG_KEEP_MONTHS. */

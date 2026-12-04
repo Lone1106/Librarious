@@ -21,7 +21,7 @@ use App\Models\TitleModel;
 /** Current UI language: library setting, or (before setup) the language chosen on the setup page. */
 function ui_lang(): string
 {
-    $lang = setting('language') ?: ((string) session('lang') ?: 'en');
+    $lang = setting('language') ?: ((is_cli() ? '' : (string) session('lang')) ?: 'en'); // no session in cron jobs
 
     return isset(LANGUAGES[$lang]) ? $lang : 'en';
 }
