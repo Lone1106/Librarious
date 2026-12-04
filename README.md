@@ -8,7 +8,7 @@ Apache, upload via FTP, done.
 
 | Needs | Doesn't need |
 |---|---|
-| PHP ≥ 8.2 with `sqlite3`, `intl`, `mbstring` | A database server – everything lives in one SQLite file |
+| PHP ≥ 8.3 with `sqlite3`, `intl`, `mbstring` | A database server – everything lives in one SQLite file |
 | Apache with `.htaccess` | Node, a build step, cron jobs (optional, see below) |
 | Writable `writable/` and `public/uploads/` | Composer or a command line on the server |
 | Composer once, on your computer | CDNs, Google Fonts, tracking |
