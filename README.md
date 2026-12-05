@@ -11,7 +11,7 @@ Apache, upload via FTP, done.
 | PHP ≥ 8.3 with `sqlite3`, `intl`, `mbstring` | A database server – everything lives in one SQLite file |
 | Apache with `.htaccess` | Node, a build step, cron jobs (optional, see below) |
 | Writable `writable/` and `public/uploads/` | Composer or a command line on the server |
-| Composer once, on your computer | CDNs, Google Fonts, tracking |
+| | Composer, a command line, CDNs, Google Fonts, tracking |
 | Mail via PHP `mail()` or SMTP | |
 | cURL or `allow_url_fopen` (ISBN lookup) | |
 
@@ -46,17 +46,23 @@ ddev exec vendor/bin/phpunit                         # tests
 
 **Webhost**
 
-1. `composer install --no-dev --optimize-autoloader`
+1. Download `librarious-<version>.zip` from the [latest release](https://github.com/Lone1106/Librarious/releases/latest)
+   and unpack it – it already contains everything (`vendor/` included).
 2. Copy `.env.example` to `.env`; set `app.baseURL`, `librarious.setupPassword` and the mail settings (`email.*`).
-   Run `php spark key:generate`. **Keep a copy of `.env`** – without its key, stored IBANs are lost.
-3. Upload everything except `.ddev/`, `tests/`, `writable/data/` (including `vendor/` and `.env`).
+3. Upload the folder's contents to your webspace (including `.env`).
 4. Point the domain's web root to `public/` (if you can't, the root `.htaccess` forwards there).
-5. Make `writable/` and `public/uploads/` writable for PHP.
-6. Open the site and finish setup with the setup password.
+5. Make `writable/`, `public/uploads/` and – for the first setup – `.env` writable for PHP.
+6. Open the site and finish setup with the setup password. The setup creates the encryption key and writes it into
+   `.env` (if it can't, it shows the line to add yourself). **Then download a copy of `.env` and keep it safe** – without
+   its key, stored IBANs are lost.
 7. Check that `/.env` and `/writable/data/librarious.sqlite` return 403/404.
 8. *Settings → Send test e-mail* – without working mail nobody can sign in.
 
-Database migrations run automatically with the first request after an update.
+**From source** – instead of step 1: clone the repository, run `composer install --no-dev --optimize-autoloader`, and
+upload everything except `.ddev/`, `tests/`, `writable/data/`.
+
+**Updating:** upload the new release over the old files. The zip contains no `.env` and no data, so yours stay as they
+are; database migrations run automatically with the first request after the update.
 
 ### Cron job (optional, recommended)
 

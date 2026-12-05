@@ -8,6 +8,7 @@ use App\Libraries\BookData;
 use App\Libraries\GenreStyle;
 use App\Libraries\Iban;
 use App\Libraries\Csv;
+use App\Libraries\EncryptionKey;
 use App\Libraries\PrivateLogHandler;
 use App\Libraries\Text;
 use App\Libraries\Theme;
@@ -147,5 +148,19 @@ final class LibrariousTest extends CIUnitTestCase
         $this->assertSame('other', GenreStyle::guessIcon('Verschiedenes'));
         $this->assertSame('#be123c', GenreStyle::colorInTurn(0));
         $this->assertSame('#be123c', GenreStyle::colorInTurn(14));
+    }
+
+    public function testEncryptionKeyIsWrittenIntoEnvOnlyWhereEmpty(): void
+    {
+        $key = EncryptionKey::generate();
+        $this->assertMatchesRegularExpression('/^hex2bin:[0-9a-f]{64}$/', $key);
+
+        $env = "# Key – create it\nencryption.key =\napp.baseURL = 'x'\n";
+        $this->assertSame("# Key – create it\nencryption.key = {$key}\napp.baseURL = 'x'\n", EncryptionKey::insertInto($env, $key));
+        $this->assertSame("encryption.key = {$key}\n", EncryptionKey::insertInto("encryption.key = ''\n", $key));
+        // No active line (only a comment) – appended
+        $this->assertSame("# encryption.key = old\na = 1\nencryption.key = {$key}\n", EncryptionKey::insertInto("# encryption.key = old\na = 1", $key));
+        // An existing key is never replaced
+        $this->assertNull(EncryptionKey::insertInto("encryption.key = hex2bin:abcd\n", $key));
     }
 }

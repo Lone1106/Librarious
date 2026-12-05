@@ -218,6 +218,9 @@ return [
 
     // Setup
     'Setup complete. Please sign in – a login code will be sent to your e-mail address.' => 'Einrichtung abgeschlossen. Bitte melde dich an – ein Anmeldecode wird an deine E-Mail-Adresse gesendet.',
+    'An encryption key was added to .env – keep a copy of that file in a safe place: without it, stored IBANs are lost.' => 'In .env wurde ein Schlüssel für die Verschlüsselung eingetragen – bewahre eine Kopie dieser Datei sicher auf: Ohne sie sind gespeicherte IBANs verloren.',
+    'The encryption key could not be written to {file}. Add this line to {file} on the server, then submit the form again:' => 'Der Schlüssel für die Verschlüsselung konnte nicht in {file} gespeichert werden. Füge diese Zeile in {file} auf dem Server ein und sende das Formular dann erneut ab:',
+    'Keep a copy of .env in a safe place: without this key, stored IBANs are lost.' => 'Bewahre eine Kopie von .env sicher auf: Ohne diesen Schlüssel sind gespeicherte IBANs verloren.',
     'Welcome – initial setup' => 'Willkommen – Ersteinrichtung',
     'Set up the library and the first administrator account. Sign-in requires a code sent by e-mail, so make sure the address is reachable.' => 'Lege die Bibliothek und das erste Administratorkonto an. Für die Anmeldung wird ein Code per E-Mail gesendet – die Adresse muss also erreichbar sein.',
     'Your name' => 'Dein Name',
