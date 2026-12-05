@@ -18,7 +18,7 @@ use App\Libraries\Auth;
     <p class="muted" id="code-hint"><?= t('We sent a 6-digit code to {email}. It is valid for {minutes} minutes.', [
         'email' => '<strong>' . esc($email) . '</strong>', 'minutes' => intdiv(Auth::CODE_TTL, 60)]) ?></p>
 <?php endif; ?>
-<?php if (ENVIRONMENT === 'development'): ?>
+<?php if (ENVIRONMENT === 'development' && ! test_mode()): // a test version sends no e-mails: the code shows on the page ?>
     <div class="alert alert-info">DDEV: <code>ddev launch -m</code> → Mailpit</div>
 <?php endif; ?>
 <?php if ($error): ?><div class="alert alert-error" role="alert" id="code-error"><?= esc($error) ?></div><?php endif; ?>
