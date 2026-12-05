@@ -27,11 +27,16 @@ $scripts = ['theme', 'confirm', 'forms', 'nav', 'upload', 'exposure', 'scan', 't
 <?php foreach ($css ?? [] as $file): ?>
     <link rel="stylesheet" href="<?= esc(asset($file)) ?>">
 <?php endforeach; ?>
+<?php if ($icons = logo_icons()): /* the library's logo – otherwise Librarious' icons */ ?>
+    <link rel="icon" type="image/png" href="<?= esc($icons['icon']) ?>" sizes="96x96">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= esc($icons['touch']) ?>">
+<?php else: ?>
     <link rel="icon" type="image/png" href="<?= esc(asset('favicon/favicon-96x96.png')) ?>" sizes="96x96">
     <link rel="icon" type="image/svg+xml" href="<?= esc(asset('favicon/favicon.svg')) ?>">
     <link rel="shortcut icon" href="<?= esc(asset('favicon/favicon.ico')) ?>">
     <link rel="apple-touch-icon" sizes="180x180" href="<?= esc(asset('favicon/apple-touch-icon.png')) ?>">
-    <link rel="manifest" href="<?= esc(asset('favicon/site.webmanifest')) ?>">
+<?php endif; ?>
+    <link rel="manifest" href="<?= esc(site_url('manifest.webmanifest')) ?>">
 <?php foreach ($scripts as $script): ?>
     <script src="<?= esc(asset("js/{$script}.js")) ?>" defer></script>
 <?php endforeach; ?>

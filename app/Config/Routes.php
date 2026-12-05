@@ -17,6 +17,9 @@ $page = static fn (string $name): array => ['filter' => 'auth:' . $name];
 // The site address itself: the catalogue for members, the dashboard for staff
 $routes->get('/', 'Home::index', $page('home'));
 
+// Web app manifest (name and icon on a phone's home screen) – browsers fetch it without cookies, so no page filter
+$routes->get('manifest.webmanifest', 'Manifest::index');
+
 // Signing in (no account needed)
 $routes->match(['GET', 'POST'], 'login', 'Login::login', $page('login'));
 $routes->match(['GET', 'POST'], 'verify', 'Login::verify', $page('verify'));

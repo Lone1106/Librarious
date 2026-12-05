@@ -19,8 +19,8 @@ use Config\Librarious;
  * With a cron job (php spark librarious:maintenance, or bin/cron.php) it runs on time even when nobody visits – the visits
  * then rarely find anything left to do.
  * A test version (librarious.testMode – a public dummy) keeps its data as it is: only the technical clean-up runs
- * (sign-in blocks, "stay signed in" tokens, log files), nothing that changes members, loans, the recycle bin or the
- * change log.
+ * (sign-in blocks, "stay signed in" tokens, log files, the logo's icons), nothing that changes members, loans, the
+ * recycle bin or the change log.
  */
 final class Maintenance
 {
@@ -92,6 +92,7 @@ final class Maintenance
     /** The clean-up that touches no library data – also in a test version. */
     private static function cleanupTechnical(): void
     {
+        Logo::addMissingIcons(); // for a logo uploaded before there were tab and home screen icons
         model(RememberTokenModel::class)->deleteExpired();
         model(ThrottleModel::class)->cleanup(Auth::THROTTLE_DAY);
         self::cleanupLogs();
