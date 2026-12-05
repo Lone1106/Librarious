@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Libraries\GenreStyle;
+use App\Libraries\Text;
 use CodeIgniter\Model;
 
 /**
@@ -25,6 +26,38 @@ class GenreModel extends Model
 
     /** Number of books of genre g (for select(…, false)). */
     private const BOOKS = '(SELECT COUNT(*) FROM titles t WHERE t.genre = genres.name) AS books';
+
+    /** @var array<string, string>|null slug => name, see slugs() */
+    private ?array $slugs = null;
+
+    /**
+     * Readable genre addresses (/books/science-fiction): slug => name, from the name – so renaming a genre changes its
+     * address. Two names with the same slug ("Sci-Fi", "Sci Fi"): the first keeps it, the other is linked by name.
+     *
+     * @return array<string, string>
+     */
+    public function slugs(): array
+    {
+        if ($this->slugs === null) {
+            $this->slugs = [];
+            foreach ($this->names() as $name) {
+                $slug = Text::slugify($name);
+                if ($slug !== '' && ! isset($this->slugs[$slug])) {
+                    $this->slugs[$slug] = $name;
+                }
+            }
+        }
+
+        return $this->slugs;
+    }
+
+    /** The slug of a genre for its address, or null if it has none of its own (see slugs()). */
+    public function slugOf(string $name): ?string
+    {
+        $slug = Text::slugify($name);
+
+        return ($this->slugs()[$slug] ?? null) === $name ? $slug : null;
+    }
 
     /** The genre names, alphabetically. */
     public function names(): array

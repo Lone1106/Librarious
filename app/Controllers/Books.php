@@ -14,13 +14,29 @@ class Books extends BaseController
 {
     private const PER_PAGE = 24;
 
-    public function index()
+    /** The catalogue, optionally of one genre ($genreSlug: /books/jugendbuch). */
+    public function index(?string $genreSlug = null)
     {
         $titles       = model(TitleModel::class);
         $q            = mb_substr(query('q'), 0, 100);
         $availability = query('availability') === 'available' ? 'available' : '';
         $sort         = query('sort') === 'new' ? 'new' : 'title';
-        $genre        = mb_substr(query('genre'), 0, 60);
+        if ($genreSlug !== null) {
+            $genre = model(GenreModel::class)->slugs()[$genreSlug] ?? null;
+            if ($genre === null) { // e.g. renamed since the link was made
+                flash('error', t('Genre not found.'));
+
+                return $this->redirectTo('books');
+            }
+        } else {
+            $genre = mb_substr(query('genre'), 0, 60);
+            // Older links and the staff filter form (?genre=Jugendbuch) → the genre's own address, other filters kept
+            if ($genre !== '' && model(GenreModel::class)->slugOf($genre) !== null) {
+                $params = array_filter(array_map(static fn ($v) => is_string($v) ? $v : '', (array) $this->request->getGet()), 'strlen');
+
+                return redirect()->to(url('books', $params), 301)->withCookies();
+            }
+        }
 
         // Scanned or typed an ISBN / inventory number → go straight to the book
         if ($q !== '') {

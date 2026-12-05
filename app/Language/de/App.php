@@ -389,6 +389,7 @@ return [
     'Book' => 'Buch',
     'Book details' => 'Buchdetails',
     'Book not found.' => 'Buch nicht gefunden.',
+    'Genre not found.' => 'Genre nicht gefunden.',
     'Search books' => 'Bücher durchsuchen',
     'Title, author, ISBN …' => 'Titel, Autor, ISBN …',
     'Availability' => 'Verfügbarkeit',

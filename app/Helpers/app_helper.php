@@ -11,6 +11,7 @@ use App\Libraries\Iban;
 use App\Libraries\Text;
 use App\Libraries\Theme;
 use App\Models\AuditModel;
+use App\Models\GenreModel;
 use App\Models\LoanModel;
 use App\Models\MemberModel;
 use App\Models\SettingModel;
@@ -55,7 +56,8 @@ function t(string $text, array $params = []): string
 
 /**
  * Path of a page relative to the app: book-edit/12?x=1 – the page name with "-", the id as part of the path; books
- * by their readable slug (book/die-vermessung-der-welt). The routes are in app/Config/Routes.php.
+ * by their readable slug (book/die-vermessung-der-welt), the catalogue of a genre likewise (books/jugendbuch). The
+ * routes are in app/Config/Routes.php.
  */
 function page_path(string $page, array $params = []): string
 {
@@ -68,6 +70,13 @@ function page_path(string $page, array $params = []): string
         } elseif (ctype_digit((string) $params['id'])) {
             $path .= '/' . $params['id'];  // everything else by number: /member-view/12
             unset($params['id']);
+        }
+    }
+    if ($page === 'books' && (string) ($params['genre'] ?? '') !== '') {
+        $slug = model(GenreModel::class)->slugOf((string) $params['genre']);
+        if ($slug !== null) {
+            $path .= '/' . $slug;          // a genre's books: /books/jugendbuch
+            unset($params['genre']);
         }
     }
 

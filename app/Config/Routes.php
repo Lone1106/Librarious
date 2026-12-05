@@ -27,6 +27,7 @@ $routes->match(['GET', 'POST'], 'logout', 'Login::logout', $page('logout'));
 // Library
 $routes->get('dashboard', 'Dashboard::index', $page('dashboard'));
 $routes->get('books', 'Books::index', $page('books'));
+$routes->get('books/(:segment)', 'Books::index/$1', $page('books'));  // a genre: /books/jugendbuch
 $routes->match(['GET', 'POST'], 'book', 'Book::show', $page('book'));
 $routes->match(['GET', 'POST'], 'book/(:segment)', 'Book::show/$1', $page('book'));
 $routes->match(['GET', 'POST'], 'book-edit', 'BookEdit::index', $page('book_edit'));
