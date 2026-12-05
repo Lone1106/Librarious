@@ -248,6 +248,19 @@ function iban_field(array $f, ?array $member, ?string $error, string $entered = 
 
 
 
+/**
+ * ✕ in the corner of an upload preview (logo, book cover – see assets/js/upload.js): takes back a chosen file, or
+ * marks the stored image for removal. $field: name of the hidden "remove" field ('1' = remove on save), only when an
+ * image is stored – without one the button only appears once a file is chosen.
+ */
+function upload_remove_button(string $label, ?string $field): string
+{
+    return ($field !== null ? '<input type="hidden" name="' . esc($field) . '" value="0" data-upload-remove>' : '')
+        . '<button type="button" class="upload-remove" data-upload-clear data-label-stored="' . esc($label) . '" data-label-file="'
+        . esc(t('Remove the chosen image')) . '" aria-label="' . esc($label) . '" title="' . esc($label) . '"' . ($field === null ? ' hidden' : '') . '>'
+        . icon('close') . '</button>';
+}
+
 // ---------------------------------------------------------------- books and loans
 
 /** Book cover, or a placeholder with the title. $size: 'sm' (lists) or 'lg' (detail page). */

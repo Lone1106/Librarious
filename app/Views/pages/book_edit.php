@@ -23,6 +23,7 @@
  */
 
 use App\Libraries\BookData;
+use App\Libraries\CoverUpload;
 
 ?>
 <?= $this->extend('layouts/staff') ?>
@@ -121,7 +122,7 @@ use App\Libraries\BookData;
     <?php endif; ?>
 <?php else: ?>
 
-<form method="post" class="card card-form"<?= $book ? ' action="' . esc(url('book_edit', ['id' => $id])) . '"' : ' action="' . esc(url('book_edit')) . '"' ?>>
+<form method="post" enctype="multipart/form-data" class="card card-form"<?= $book ? ' action="' . esc(url('book_edit', ['id' => $id])) . '"' : ' action="' . esc(url('book_edit')) . '"' ?>>
     <?= csrf_field() ?>
     <?php if ($lookupNotice): ?><div class="alert alert-<?= esc($lookupNotice[0]) ?>" role="status"><?= esc($lookupNotice[1]) ?></div><?php endif; ?>
     <?php if ($errors): ?><div class="alert alert-error" role="alert"><?= esc(t('Please correct the highlighted fields.')) ?></div><?php endif; ?>
@@ -138,20 +139,35 @@ use App\Libraries\BookData;
         <?php endforeach; ?>
     <?= form_section_end() ?>
 
+    <?php $coverError = $errors[CoverUpload::FIELD] ?? null; ?>
     <?= form_section_start(t('Cover'), $online
-        ? t('Loaded online (sources: {sources}) and stored on this server.', ['sources' => BookData::sourcesLabel()])
-        : (test_mode() ? t('Loading covers online is disabled in the test version.') : t('Loading covers online is switched off in the settings.'))) ?>
-        <div class="field span-12 cover-field">
-            <?php if ($book): ?><?= book_cover($book) ?><?php endif; ?>
-            <div>
+        ? t('Upload your own image, or load it online (sources: {sources}). Stored on this server.', ['sources' => BookData::sourcesLabel()])
+        : t('Upload an image. Stored on this server.')) ?>
+        <div class="field span-12<?= $coverError ? ' has-error' : '' ?>">
+            <div class="cover-field">
+                <div class="upload-preview-frame">
+                    <div class="cover-preview" data-upload-preview><?php if ($book && $book['cover']): ?><?= book_cover($book) ?><?php endif; ?></div>
+                    <?php /* Shown after "remove": what the book will look like without a cover */ ?>
+                    <template data-upload-empty><?= book_cover(['title' => $data['title'] ?: ($book['title'] ?? ''), 'cover' => null]) ?></template>
+                    <?= upload_remove_button(t('Remove cover'), $book && $book['cover'] ? 'remove_cover' : null) ?>
+                </div>
+                <label class="dropzone" data-dropzone>
+                    <input type="file" name="<?= CoverUpload::FIELD ?>" accept="image/png,image/jpeg,image/gif,image/webp" class="visually-hidden"
+                           aria-describedby="cover-hint<?= $coverError ? ' cover-error' : '' ?>">
+                    <?= icon('upload') ?>
+                    <span class="dz-title"><strong><?= esc(t('Click to upload')) ?></strong> <?= esc(t('or drag and drop')) ?></span>
+                    <span class="dz-hint" id="cover-hint"><?= esc(t('PNG, JPG, GIF or WebP · max. {size} · reduced to {width} × {height} pixels', [
+                        'size' => CoverUpload::maxLabel(), 'width' => CoverUpload::MAX_WIDTH, 'height' => CoverUpload::MAX_HEIGHT])) ?></span>
+                    <span class="dz-file" data-filename aria-live="polite"></span>
+                </label>
+            </div>
+            <?php if ($coverError): ?><div class="error" id="cover-error" role="alert"><?= esc($coverError) ?></div><?php endif; ?>
+            <div class="cover-options">
                 <?php if ($online): ?>
-                <label class="checkbox"><input type="checkbox" name="fetch_cover" value="1"<?= $hasRemoteCover ? ' checked' : '' ?>>
-                    <?= esc($book && $book['cover'] ? t('Replace with the cover found online') : t('Load the cover')) ?></label>
+                    <label class="checkbox"><input type="checkbox" name="fetch_cover" value="1" data-upload-uncheck<?= $hasRemoteCover ? ' checked' : '' ?>>
+                        <?= esc($book && $book['cover'] ? t('Replace with the cover found online') : t('Load the cover')) ?></label>
                 <?php endif; ?>
-                <?php if ($book && $book['cover']): ?>
-                    <label class="checkbox"><input type="checkbox" name="remove_cover" value="1"> <?= esc(t('Remove cover')) ?></label>
-                <?php endif; ?>
-                <?php if ($online): ?><div class="help"><?= esc(t('Needs an ISBN.')) ?></div><?php endif; ?>
+                <?php if ($online): ?><div class="help"><?= esc(t('Loading online needs an ISBN. An uploaded image takes precedence.')) ?></div><?php endif; ?>
             </div>
         </div>
     <?= form_section_end() ?>

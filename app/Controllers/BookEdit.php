@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Libraries\BookData;
+use App\Libraries\CoverUpload;
 use App\Models\AuditModel;
 use App\Models\CopyModel;
 use App\Models\GenreModel;
@@ -14,6 +15,7 @@ use Throwable;
 /**
  * Add a book (step 1: ISBN lookup or title search in the German National Library / Open Library, step 2: check the
  * data and save) or edit an existing one. Only the services switched on under Settings are used (BookData::SOURCES).
+ * Covers are loaded online or uploaded (CoverUpload – an upload wins over "load the cover").
  * Administrators only (see Auth::pageAllowed()).
  */
 class BookEdit extends BaseController
@@ -117,9 +119,18 @@ class BookEdit extends BaseController
                 $errors += $this->validationErrors(['copies' => $copies], ['copies' => Book::copiesRule()]);
             }
             $hasRemoteCover = post('fetch_cover') === '1';
+            $coverFile      = $this->request->getFile(CoverUpload::FIELD);
+            if ($coverRules = CoverUpload::rules($coverFile)) {
+                $errors += $this->uploadErrors($coverRules);
+            }
 
             if (! $errors) {
-                return $this->save($title, $data, (int) $copies, $online, array_keys($fields));
+                $upload = null;
+                if ($coverRules && ($upload = CoverUpload::store($coverFile)) === null) {
+                    $errors[CoverUpload::FIELD] = t('Could not store the uploaded file. Is the uploads/ folder writable?');
+                } else {
+                    return $this->save($title, $data, (int) $copies, $online, array_keys($fields), $upload);
+                }
             }
         }
 
@@ -210,18 +221,23 @@ class BookEdit extends BaseController
             : ['info', t('This ISBN was not found (searched: {sources}). Please enter the details manually.', ['sources' => BookData::sourcesLabel()])], false];
     }
 
-    /** Save the checked form data (new book with its copies, or changes), fetch the cover, log and redirect. */
-    private function save(?array $title, array $data, int $copies, bool $online, array $fieldKeys)
+    /**
+     * Save the checked form data (new book with its copies, or changes), set the uploaded cover ($upload, already stored)
+     * or fetch one online, log and redirect.
+     */
+    private function save(?array $title, array $data, int $copies, bool $online, array $fieldKeys, ?string $upload)
     {
         $titles  = model(TitleModel::class);
         $savedId = $titles->saveTitle($data, $title ? (int) $title['id'] : null);
         $label   = title_label($data);
 
-        if (post('remove_cover') === '1') {
+        if ($upload !== null) {
+            $titles->setCover($savedId, $upload); // deletes the previous file
+        } elseif (post('remove_cover') === '1') {
             $titles->setCover($savedId, null);
         }
         $coverMissing = false;
-        if (post('fetch_cover') === '1' && $data['isbn'] !== '' && $online) {
+        if ($upload === null && post('fetch_cover') === '1' && $data['isbn'] !== '' && $online) {
             $cover = BookData::fetchCover($data['isbn']);
             $cover ? $titles->setCover($savedId, $cover) : $coverMissing = true;
         }
