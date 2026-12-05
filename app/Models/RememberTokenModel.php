@@ -34,6 +34,12 @@ class RememberTokenModel extends Model
         $this->where('token_hash', $tokenHash)->delete();
     }
 
+    /** End "stay signed in" for an account on every device (its sign-in address changed). */
+    public function deleteForUser(int $userId): void
+    {
+        $this->where('user_id', $userId)->delete();
+    }
+
     public function deleteExpired(): void
     {
         $this->where('expires_at <', time())->delete();

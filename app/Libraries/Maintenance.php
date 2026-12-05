@@ -6,22 +6,21 @@ namespace App\Libraries;
 
 use App\Models\AuditModel;
 use App\Models\LoanModel;
-use App\Models\LoginCodeModel;
 use App\Models\MemberModel;
 use App\Models\RememberTokenModel;
 use App\Models\SettingModel;
 use App\Models\ThrottleModel;
 use Config\Librarious;
-use Throwable;
 
 /**
  * Housekeeping that would normally be a cron job. Runs at most once per hour, triggered by a normal page request of
  * a signed-in user (see App\Filters\PageAccess) – so it works on simple webhosting without cron. It runs after that
- * user's page has been sent, so nobody waits for its e-mails.
+ * user's page has been sent (AfterResponse), so nobody waits for its e-mails.
  * With a cron job (php spark librarious:maintenance, or bin/cron.php) it runs on time even when nobody visits – the visits
  * then rarely find anything left to do.
  * A test version (librarious.testMode – a public dummy) keeps its data as it is: only the technical clean-up runs
- * (login codes, sign-in blocks, log files), nothing that changes members, loans, the recycle bin or the change log.
+ * (sign-in blocks, "stay signed in" tokens, log files), nothing that changes members, loans, the recycle bin or the
+ * change log.
  */
 final class Maintenance
 {
@@ -33,34 +32,14 @@ final class Maintenance
 
     private static bool $scheduled = false;
 
-    /**
-     * Run the housekeeping (if due) once the current page has been sent. With PHP-FPM or LiteSpeed the visitor gets the
-     * page right away; elsewhere it has arrived completely, only the connection stays open a little longer.
-     */
+    /** Run the housekeeping (if due) once the current page has been sent. If it fails, the next run (in an hour) tries again. */
     public static function schedule(): void
     {
         if (self::$scheduled || time() - (int) setting('maintenance_at', '0') < self::INTERVAL) {
             return;
         }
         self::$scheduled = true;
-        register_shutdown_function(static function (): void {
-            // Release the session first – it is locked while open, so the visitor's next click would wait for us
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                session_write_close();
-            }
-            if (function_exists('fastcgi_finish_request')) {
-                fastcgi_finish_request();
-            } elseif (function_exists('litespeed_finish_request')) {
-                litespeed_finish_request();
-            }
-            ignore_user_abort(true);
-
-            try {
-                self::run();
-            } catch (Throwable $ex) {
-                log_error('Maintenance failed', $ex); // the next run (in an hour) tries again
-            }
-        });
+        AfterResponse::run(static fn () => self::run(), 'Maintenance');
     }
 
     /**
@@ -104,7 +83,7 @@ final class Maintenance
         // 4. Lending: expired reservations, reminders, overdue notices, old history
         model(LoanModel::class)->maintenance($system);
 
-        // 5. Expired login codes, "stay signed in" tokens, sign-in blocks, old log files, backup copies left behind
+        // 5. Expired "stay signed in" tokens, sign-in blocks, old log files, backup copies left behind
         self::cleanupTechnical();
 
         return true;
@@ -113,7 +92,6 @@ final class Maintenance
     /** The clean-up that touches no library data – also in a test version. */
     private static function cleanupTechnical(): void
     {
-        model(LoginCodeModel::class)->deleteExpired();
         model(RememberTokenModel::class)->deleteExpired();
         model(ThrottleModel::class)->cleanup(Auth::THROTTLE_DAY);
         self::cleanupLogs();

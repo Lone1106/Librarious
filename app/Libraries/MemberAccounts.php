@@ -6,6 +6,7 @@ namespace App\Libraries;
 
 use App\Models\LoanModel;
 use App\Models\MemberModel;
+use App\Models\RememberTokenModel;
 use App\Models\UserModel;
 use Throwable;
 
@@ -138,8 +139,8 @@ final class MemberAccounts
 
     /**
      * After a member was saved (member form or CSV import): former members lose their access (account and open
-     * reservations); otherwise name and sign-in address of the member account follow the member record.
-     * Check emailProblem() before saving.
+     * reservations); otherwise name and sign-in address of the member account follow the member record – a new address
+     * signs the account out everywhere. Check emailProblem() before saving.
      */
     public function sync(int $memberId): void
     {
@@ -154,7 +155,13 @@ final class MemberAccounts
         }
         $account = $this->account($memberId);
         if ($account && $account['role'] === 'member') {
-            $this->users->setFields((int) $account['id'], ['name' => MemberModel::displayName($member), 'email' => mb_strtolower((string) $member['email'])]);
+            $email = mb_strtolower((string) $member['email']);
+            $this->users->setFields((int) $account['id'], ['name' => MemberModel::displayName($member), 'email' => $email]);
+            // A new sign-in address ends the account's sessions (Auth::sessionFingerprint()) and "stay signed in" on every
+            // device – whoever got in through the old address is out
+            if ($email !== mb_strtolower((string) $account['email'])) {
+                model(RememberTokenModel::class)->deleteForUser((int) $account['id']);
+            }
         }
     }
 }

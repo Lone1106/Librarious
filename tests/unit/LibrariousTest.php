@@ -8,6 +8,7 @@ use App\Libraries\BookData;
 use App\Libraries\GenreStyle;
 use App\Libraries\Iban;
 use App\Libraries\Csv;
+use App\Libraries\PrivateLogHandler;
 use App\Libraries\Text;
 use App\Libraries\Theme;
 use App\Models\TitleModel;
@@ -89,6 +90,26 @@ final class LibrariousTest extends CIUnitTestCase
             $this->assertGreaterThanOrEqual(4.5, Theme::contrastRatio($colors['primary_dark'], '#1a1a1a'), $chosen);
         }
         $this->assertSame(Theme::DEFAULT_COLOR, Theme::normalize('red'));
+    }
+
+    public function testTheErrorLogGetsNoAddressesOrSecrets(): void
+    {
+        // What CodeIgniter's mail library logs itself: the server's replies, quoting refused recipients (Postfix with <>,
+        // Exchange without), then writing to the server failed while the base64-encoded SMTP password was being sent
+        $transcript = "hello: 250-mail.example.org\nto: 550 5.1.1 <anna.mueller@example.org>: Recipient address rejected\n"
+            . "to: 550 5.1.10 RESOLVER.ADR.RecipientNotFound; Recipient bernd@example.org not found\n"
+            . 'Unable to send data: ' . base64_encode('secret-password') . "\nmore: 250 OK";
+        $logged = PrivateLogHandler::clean($transcript);
+
+        $this->assertStringContainsString('550 5.1.1 <an••••••••••@example.org>', $logged);
+        $this->assertStringContainsString('Recipient be•••@example.org not found', $logged); // the domain helps to find the cause
+        $this->assertStringNotContainsString(base64_encode('secret-password'), $logged);
+        $this->assertStringEndsWith('Unable to send data: […]', $logged);
+
+        // A message the library couldn't hand over – with its login code – is left out just the same
+        $logged = PrivateLogHandler::clean("data: 354 go ahead\nUnable to send data: Subject: Your login code\n\n    123456\n");
+        $this->assertStringNotContainsString('123456', $logged);
+        $this->assertSame('Without any of it, nothing changes.', PrivateLogHandler::clean('Without any of it, nothing changes.'));
     }
 
     public function testCsvFormulaProtection(): void

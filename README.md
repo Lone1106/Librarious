@@ -87,7 +87,7 @@ Because the demo sign-ins are public, a test version can only be looked at:
 - Book data is not looked up online (DNB / Open Library), so nobody can use the copy to flood those services. Books
   are found by ISBN in the catalogue only.
 - The hourly housekeeping leaves the data alone: no reservations expire, no reminders, nothing leaves the recycle bin,
-  no status changes. Only expired login codes, sign-in blocks and old log files are cleaned up.
+  no status changes. Only expired sign-in blocks, "stay signed in" tokens and old log files are cleaned up.
 
 So fill the test copy with its data *before* setting `testMode = true` (or switch it off briefly to make changes).
 

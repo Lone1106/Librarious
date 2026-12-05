@@ -70,10 +70,11 @@ class Login extends BaseController
         if (! $this->auth->hasPendingLogin()) {
             return $this->redirectTo('login');
         }
-        // Member sign-in: 2fa_email is what was entered; 2fa_uid is 0 if no member account has that address (not revealed)
+        // Member sign-in: 2fa_email is what was entered; 2fa_uid is 0 if no code went to a member account (not revealed –
+        // the steps and answers are the same, see App\Libraries\Auth)
         $session     = session();
         $memberLogin = $session->has('2fa_email');
-        $user        = $session->get('2fa_uid') ? model(UserModel::class)->findUser((int) $session->get('2fa_uid')) : null;
+        $user        = model(UserModel::class)->findUser((int) $session->get('2fa_uid'));
         if (! $user && ! $memberLogin) {
             $this->auth->clearPendingLogin();
 
@@ -85,7 +86,7 @@ class Login extends BaseController
         if ($this->isPost()) {
             if (post('action') === 'resend') {
                 $wait = Auth::CODE_RESEND_WAIT - (time() - (int) $session->get('2fa_sent'));
-                if ($user && $this->auth->isLocked($user)) {
+                if (! $memberLogin && $this->auth->isLocked($user)) {
                     $this->auth->clearPendingLogin();
                     flash('error', Auth::loginFailedMessage());
 
@@ -99,25 +100,18 @@ class Login extends BaseController
                 }
                 if ($wait > 0) {
                     flash('error', t('Please wait {seconds} seconds before requesting a new code.', ['seconds' => $wait]));
-                } elseif ($memberLogin && ($tooMany = $this->auth->tooManyCodesMessage())) {
-                    flash('error', $tooMany);
+                } elseif ($memberLogin) {
+                    // Limited per address and in total – and the same steps with or without an account behind it
+                    $tooMany = $this->auth->resendMemberLoginCode();
+                    flash($tooMany === null ? 'success' : 'error', $tooMany ?? t('A new code has been sent.'));
                 } else {
-                    if ($memberLogin) {
-                        $this->auth->countCodeRequest(); // resends count like new requests
-                    }
-                    // Staff codes need the password first; member codes are limited per account and in total
-                    if ($user && ($user['role'] !== 'member' || $this->auth->claimMemberCode($user))) {
-                        try {
-                            $this->auth->sendLoginCode($user);
-                            flash('success', t('A new code has been sent.'));
-                        } catch (Throwable $ex) {
-                            log_error('Resending login code failed', $ex);
-                            flash('error', t('The code could not be sent. Please try again later.'));
-                        }
-                    } else {
-                        // No account behind this address, or one of its limits is reached: behave as if a code was sent
-                        $session->set(['2fa_sent' => time(), '2fa_sends' => (int) $session->get('2fa_sends') + 1]);
+                    // Staff entered their password: the code goes out right away, and a failure may show
+                    try {
+                        $this->auth->sendLoginCode($user);
                         flash('success', t('A new code has been sent.'));
+                    } catch (Throwable $ex) {
+                        log_error('Resending login code failed', $ex);
+                        flash('error', t('The code could not be sent. Please try again later.'));
                     }
                 }
 

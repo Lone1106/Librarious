@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
-use App\Models\LoginCodeModel;
 use App\Models\MemberModel;
 use App\Models\RememberTokenModel;
 use App\Models\ThrottleModel;
@@ -20,8 +19,18 @@ use CodeIgniter\HTTP\Exceptions\RedirectException;
  * books and see their own loans. Staff accounts can be linked to a member as well and then borrow like members.
  *
  * Sign-in: staff use password + e-mail code. Member accounts have no password – they sign in with an e-mail code only
- * (requestMemberLoginCode()) and may stay signed in on a device for REMEMBER_DAYS ("stay signed in" cookie).
+ * (requestMemberLoginCode()) and may stay signed in on a device for REMEMBER_DAYS ("stay signed in" cookie). The code of
+ * a pending sign-in is kept (hashed) in its session, so it only works in the browser that asked for it.
  * Enforced for every page by App\Filters\PageAccess via pageAllowed().
+ *
+ * The member sign-in doesn't tell who has an account. An address without a member account takes the same steps as one
+ * with an account – limits counted under a key of its own (addressKey()), a code that is hashed but never sent, the same
+ * answers in the same order – and member codes are e-mailed after the response has been sent (AfterResponse), so not
+ * even the response time differs.
+ *
+ * Sessions: each sign-in has an ID of its own (session "login"). Signing out blocks it, which ends the session wherever
+ * it lives on – also under the session IDs CodeIgniter replaced every few minutes, which keep their data. A changed
+ * password or e-mail address ends all sessions of the account (sessionFingerprint()).
  *
  * Throttling: wrong passwords block the IP address they come from, not the account – otherwise anyone who knows an
  * administrator's e-mail address could keep them locked out. Only many wrong passwords from different addresses
@@ -57,6 +66,9 @@ final class Auth
 
     /** Throttling key of the hourly budget for member login codes. */
     private const CODE_BUDGET_KEY = 'send:all';
+
+    /** What addresses without an account count towards instead of the budget – it never blocks (see claimMemberCode()). */
+    private const NO_ACCOUNT_BUDGET_KEY = 'send:none';
 
     public const ROLES = ['admin' => 'Administrator', 'viewer' => 'Read-only'];
 
@@ -113,16 +125,27 @@ final class Auth
             return null;
         }
         $user = $this->users->findUser($uid);
-        // Deleted user, password changed elsewhere, or member account whose member is gone → end this session
-        if (! $user || ! hash_equals($this->passwordFingerprint($user), (string) $session->get('pwfp'))
-            || ($user['role'] === 'member' && ! $user['member_id'])) {
-            $this->logout();
+        // Signed out (perhaps under another session ID), account deleted, password or e-mail address changed, or a member
+        // account whose member is gone → this session is over ("stay signed in" still applies where it is valid)
+        if (! $this->sessionValid($user)) {
+            $this->clearSession();
 
-            return $this->user = null;
+            return $this->user = $this->restoreRememberedLogin();
         }
         $session->set('last_seen', time());
 
         return $this->user = $user;
+    }
+
+    /** Does this session still belong to $user: not signed out, same password and e-mail address, member still there? */
+    private function sessionValid(?array $user): bool
+    {
+        $session = session();
+        $login   = (string) $session->get('login');
+
+        return $user !== null && ($user['role'] !== 'member' || $user['member_id'])
+            && hash_equals($this->sessionFingerprint($user), (string) $session->get('pwfp'))
+            && $login !== '' && ! $this->throttle->locked(self::signedOutKey($login));
     }
 
     /** The member record linked to the signed-in user (if any and still active in the library). */
@@ -200,10 +223,13 @@ final class Auth
 
     // ------------------------------------------------------------------------------------------- sessions
 
-    /** Short fingerprint of the password hash – sessions die when the password changes. */
-    public function passwordFingerprint(array $user): string
+    /**
+     * Fingerprint of what a session is tied to: the account's password hash and e-mail address – when either changes,
+     * the account's sessions end (members have no password: for them it's the address they sign in with).
+     */
+    public function sessionFingerprint(array $user): string
     {
-        return hash('sha256', 'librarious-session|' . $user['id'] . '|' . $user['password_hash']);
+        return hash('sha256', 'librarious-session|' . $user['id'] . '|' . $user['password_hash'] . '|' . mb_strtolower((string) $user['email']));
     }
 
     /** Start the signed-in session for $user (after the e-mail code, or from a "stay signed in" cookie). */
@@ -211,7 +237,8 @@ final class Auth
     {
         $session = session();
         $session->regenerate(true);
-        $session->set(['uid' => (int) $user['id'], 'pwfp' => $this->passwordFingerprint($user), 'last_seen' => time()]);
+        $session->set(['uid' => (int) $user['id'], 'pwfp' => $this->sessionFingerprint($user), 'last_seen' => time(),
+            'login' => bin2hex(random_bytes(16))]);
         // A new CSRF token for the signed-in session (also used by the forms on this very page)
         service('security')->generateHash();
         $this->user = $user;
@@ -226,19 +253,31 @@ final class Auth
         $this->user = false;
     }
 
+    /** Sign out: this sign-in ends – in this browser and under every session ID it had (see the class comment). */
     public function logout(): void
     {
+        $login = (string) session('login');
+        if ($login !== '') {
+            // As long as one of those sessions could last without being used
+            $this->throttle->block(self::signedOutKey($login), self::SESSION_IDLE + 300);
+        }
         $this->forgetLogin();
         $this->clearSession();
         $this->user = null;
     }
 
-    /** New session ID and fingerprint after the user changed their password – other sessions of the account end. */
-    public function passwordChanged(int $userId): void
+    /** Throttling key that marks a sign-in as signed out. */
+    private static function signedOutKey(string $login): string
+    {
+        return 'logout:' . hash('sha256', $login);
+    }
+
+    /** After the user changed their password or e-mail address: new session ID and fingerprint – their other sessions end. */
+    public function credentialsChanged(int $userId): void
     {
         session()->regenerate(true);
         $user = $this->users->findUser($userId);
-        session()->set('pwfp', $this->passwordFingerprint($user));
+        session()->set('pwfp', $this->sessionFingerprint($user));
         $this->user = $user;
     }
 
@@ -246,7 +285,8 @@ final class Auth
     //
     // A random token in a cookie, stored hashed in remember_tokens. Each use replaces it with a new one (valid for
     // REMEMBER_DAYS), so a copied cookie stops working once the member's own browser has used it again. It ends with
-    // signing out, when the account is removed (ON DELETE CASCADE) or when it is no longer a member account.
+    // signing out, when the account is removed (ON DELETE CASCADE), when it is no longer a member account or when its
+    // sign-in address changes (MemberAccounts::sync()).
 
     private function setRememberCookie(string $value, int $expires): void
     {
@@ -317,6 +357,7 @@ final class Auth
     /**
      * Account locked – by MAX_LOGIN_FAILS wrong codes / password re-checks within a day, or by many wrong passwords from
      * different IP addresses? (users.locked_until is no longer set by the app; it is still honoured for older locks.)
+     * For an address without an account, $user is ['id' => its addressKey(), 'locked_until' => null].
      */
     public function isLocked(array $user): bool
     {
@@ -325,12 +366,13 @@ final class Auth
     }
 
     /**
-     * Count a wrong login code or a wrong password in a re-check. After MAX_LOGIN_FAILS within 24 hours the account is
-     * locked for 24 hours – a 6-digit code then allows a handful of guesses a day. A successful sign-in resets the count.
+     * Count a wrong login code or a wrong password in a re-check, for an account ($key: its ID) or an address without
+     * one (addressKey()). After MAX_LOGIN_FAILS within 24 hours it is locked for 24 hours – a 6-digit code then allows a
+     * handful of guesses a day. A successful sign-in resets the count.
      */
-    private function registerLoginFailure(int $userId): void
+    private function registerLoginFailure(string $key): void
     {
-        $this->throttle->hit('fail:' . $userId, self::MAX_LOGIN_FAILS, self::THROTTLE_DAY);
+        $this->throttle->hit('fail:' . $key, self::MAX_LOGIN_FAILS, self::THROTTLE_DAY);
     }
 
     /** Throttling key of the client address; IPv6 addresses are grouped by /64 (one connection usually owns a whole /64). */
@@ -365,7 +407,7 @@ final class Auth
         if (password_verify($password, $user['password_hash'])) {
             return true;
         }
-        $this->registerLoginFailure((int) $user['id']);
+        $this->registerLoginFailure((string) $user['id']);
         if ($this->isLocked($this->users->findUser((int) $user['id']) ?? ['locked_until' => PHP_INT_MAX])) {
             $this->logout();
             flash('error', self::loginFailedMessage());
@@ -421,7 +463,7 @@ final class Auth
      * Generic message when too many member login codes were requested (from this IP address, or by everyone together) –
      * doesn't tell whether the address has an account. Null if codes may be requested.
      */
-    public function tooManyCodesMessage(): ?string
+    private function tooManyCodesMessage(): ?string
     {
         return match (true) {
             $this->throttle->locked(self::CODE_BUDGET_KEY) => t('Too many login codes were requested. Please try again in {minutes} minutes.', ['minutes' => 60]),
@@ -432,38 +474,52 @@ final class Auth
     }
 
     /** Count a member code request from this IP address (resends count like new requests). */
-    public function countCodeRequest(): void
+    private function countCodeRequest(): void
     {
         $this->throttle->hit('send:' . $this->clientIpKey(), self::CODE_IP_MAX_SENDS, self::LOCK_SECONDS);
     }
 
     /**
-     * May the member account $user get a login code now? Counts the code if so. False if the account is locked or one of
-     * its limits (CODE_MAX_SENDS, CODE_DAILY_MAX_SENDS) or the hourly budget for all accounts is reached – callers then
-     * behave as if a code was sent, so the answer doesn't reveal the account or its state.
+     * The key an address without a member account counts its limits under, instead of an account's ID: a keyed hash, so
+     * the throttling table doesn't list the addresses people tried.
      */
-    public function claimMemberCode(array $user): bool
+    private static function addressKey(string $email): string
     {
-        $id = (int) $user['id'];
-        if ($this->isLocked($user) || $this->throttle->locked('send:' . $id) || $this->throttle->locked('sendday:' . $id)
-            || $this->throttle->locked(self::CODE_BUDGET_KEY)) {
-            return false;
-        }
-        $this->throttle->hit('send:' . $id, self::CODE_MAX_SENDS, self::LOCK_SECONDS);
-        $this->throttle->hit('sendday:' . $id, self::CODE_DAILY_MAX_SENDS, self::THROTTLE_DAY);
-        if ($this->throttle->hit(self::CODE_BUDGET_KEY, self::CODE_HOURLY_BUDGET, 3600)) {
-            log_error('More than ' . self::CODE_HOURLY_BUDGET . ' member login codes were requested within an hour – possibly an attack on '
-                . 'the sign-in form. Member login codes are paused for an hour; staff can still sign in.');
-        }
-
-        return true;
+        return 'a' . substr(hash_hmac('sha256', mb_strtolower($email), 'librarious-address|' . config('Encryption')->key), 0, 32);
     }
 
     /**
-     * Members, step 1: e-mail a login code to the member account with this address. Returns null or an error message;
-     * throws if the mail could not be sent.
-     * Addresses without a member account get the same answer (and a pending login that no code matches), so the form
-     * doesn't reveal who has an account. Staff accounts never get a code here – they sign in with their password.
+     * May the member account $user – or the address without one, under $key – get a login code now? Counts the code if
+     * so. No if it is locked or one of its limits (CODE_MAX_SENDS, CODE_DAILY_MAX_SENDS) or the hourly budget for all
+     * accounts is reached. An address without an account takes the same checks and writes, only counting towards a key
+     * that never blocks instead of the budget – so this takes as long either way. One write transaction: two requests
+     * can't both slip under a limit.
+     */
+    private function claimMemberCode(?array $user, string $key): bool
+    {
+        $budget = $user ? self::CODE_BUDGET_KEY : self::NO_ACCOUNT_BUDGET_KEY;
+
+        return transaction(function () use ($user, $key, $budget): bool {
+            if ($this->isLocked($user ?? ['id' => $key, 'locked_until' => null]) || $this->throttle->locked('send:' . $key)
+                || $this->throttle->locked('sendday:' . $key) || $this->throttle->locked($budget)) {
+                return false;
+            }
+            $this->throttle->hit('send:' . $key, self::CODE_MAX_SENDS, self::LOCK_SECONDS);
+            $this->throttle->hit('sendday:' . $key, self::CODE_DAILY_MAX_SENDS, self::THROTTLE_DAY);
+            if ($this->throttle->hit($budget, $user ? self::CODE_HOURLY_BUDGET : PHP_INT_MAX, 3600)) {
+                log_error('More than ' . self::CODE_HOURLY_BUDGET . ' member login codes were requested within an hour – possibly an attack on '
+                    . 'the sign-in form. Member login codes are paused for an hour; staff can still sign in.');
+            }
+
+            return true;
+        });
+    }
+
+    /**
+     * Members, step 1: e-mail a login code to the member account with this address. Returns null, or an error message if
+     * too many codes were requested (from this IP address, or by everyone together). Every address gets the same answer
+     * in the same time, account or not (see the class comment). Staff accounts never get a code here – they sign in with
+     * their password.
      */
     public function requestMemberLoginCode(string $email): ?string
     {
@@ -472,28 +528,75 @@ final class Auth
         }
         $this->countCodeRequest();
         $this->clearPendingLogin();
-
-        $user = $this->users->findMemberAccountByEmail($email);
-        if ($user && $this->claimMemberCode($user)) {
-            $this->sendLoginCode($user);
-        } else {
-            session()->set(['2fa_uid' => 0, '2fa_sent' => time(), '2fa_sends' => 1]);
-        }
         session()->set('2fa_email', $email);
+        $this->issueMemberCode($email);
+
+        return null;
+    }
+
+    /** Members: a new code for the pending sign-in, limited like the first one. Returns null or an error message. */
+    public function resendMemberLoginCode(): ?string
+    {
+        if ($tooMany = $this->tooManyCodesMessage()) {
+            return $tooMany;
+        }
+        $this->countCodeRequest(); // resends count like new requests
+        $this->issueMemberCode((string) session('2fa_email'));
 
         return null;
     }
 
     /**
-     * Step 2a: create a one-time code, e-mail it and remember the pending login in the session.
-     * Throws if the mail could not be sent.
+     * A login code for the address $email, counted against its limits and kept for the pending sign-in. Only a member
+     * account within its limits gets it by e-mail (after the response); otherwise nobody receives it – with the same work.
+     */
+    private function issueMemberCode(string $email): void
+    {
+        $user    = $this->users->findMemberAccountByEmail($email);
+        $key     = $user ? (string) $user['id'] : self::addressKey($email);
+        $account = $this->claimMemberCode($user, $key) ? $user : null;
+        $code    = self::randomCode();
+        $this->setPendingCode($account ? (int) $account['id'] : 0, $key, $account ? $code : null);
+        $mail = function () use ($account, $code): void {
+            if ($account) {
+                $this->mailLoginCode($account, $code);
+            }
+        };
+        // A test version shows the code on this very page instead of e-mailing it
+        test_mode() ? $mail() : AfterResponse::run($mail, 'Sending member login code');
+    }
+
+    /**
+     * Staff, step 2a: e-mail a login code and keep it for the pending sign-in. Throws if the mail could not be sent – staff
+     * entered their password first, so the code goes out right away and a failure may show.
      */
     public function sendLoginCode(array $user): void
     {
         $code = self::randomCode();
+        $this->mailLoginCode($user, $code);
+        $this->setPendingCode((int) $user['id'], (string) $user['id'], $code);
+    }
 
-        model(LoginCodeModel::class)->replaceFor((int) $user['id'], password_hash($code, PASSWORD_DEFAULT), time() + self::CODE_TTL);
+    /**
+     * The pending sign-in in the session: the account (0 if none), the key its limits count under, the code – hashed;
+     * without $code one that no code matches – and how long it is valid.
+     */
+    private function setPendingCode(int $uid, string $key, ?string $code): void
+    {
+        session()->set([
+            '2fa_uid'      => $uid,
+            '2fa_key'      => $key,
+            '2fa_code'     => password_hash($code ?? bin2hex(random_bytes(16)), PASSWORD_DEFAULT),
+            '2fa_expires'  => time() + self::CODE_TTL,
+            '2fa_attempts' => 0,
+            '2fa_sent'     => time(),
+            '2fa_sends'    => (int) session('2fa_sends') + 1,
+        ]);
+    }
 
+    /** The e-mail with a login code. Throws if it could not be sent. */
+    private function mailLoginCode(array $user, string $code): void
+    {
         service('mailer')->send($user['email'], t('Your login code for {club}', ['club' => club_name()]), [
             'title'    => t('Your login code'),
             'greeting' => t('Hello {name},', ['name' => $user['name']]),
@@ -504,41 +607,61 @@ final class Auth
                 ? t('If you did not try to sign in, you can ignore this e-mail. Nobody can sign in without this code.')
                 : t('If you did not try to sign in, you can ignore this e-mail. Someone may know your password – please change it in that case.'),
         ]);
-
-        session()->set(['2fa_uid' => (int) $user['id'], '2fa_sent' => time(), '2fa_sends' => (int) session('2fa_sends') + 1]);
     }
 
     public function clearPendingLogin(): void
     {
-        session()->remove(['2fa_uid', '2fa_sent', '2fa_sends', '2fa_email', '2fa_attempts']);
+        session()->remove(['2fa_uid', '2fa_key', '2fa_code', '2fa_expires', '2fa_attempts', '2fa_sent', '2fa_sends', '2fa_email']);
     }
 
-    /** Is a sign-in waiting for its e-mail code? (2fa_uid is 0 for a member address without an account.) */
+    /** Is a sign-in waiting for its e-mail code? */
     public function hasPendingLogin(): bool
     {
-        return session()->has('2fa_uid');
+        return session()->has('2fa_key');
     }
 
     /**
-     * Step 2b: check the code. Returns true on success or an error message.
-     * When the pending login is no longer usable, the 2FA session is cleared.
-     * $remember: member accounts stay signed in on this device ("stay signed in").
+     * Step 2b: check the code. Returns true on success or an error message; when the pending sign-in can't be used any
+     * more, it is cleared. $remember: member accounts stay signed in on this device ("stay signed in").
+     * A pending sign-in without an account behind it (2fa_uid 0) goes through the same steps and gets the same answers –
+     * its code just never matches.
      */
     public function verifyLoginCode(string $code, bool $remember = false): true|string
     {
         if (! $this->hasPendingLogin()) {
             return t('Your login session has expired. Please sign in again.');
         }
-        $uid = (int) session('2fa_uid');
-        $ip  = $this->clientIpKey();
+        $ip = $this->clientIpKey();
         if ($this->throttle->locked($ip)) {
             return self::loginFailedMessage();
         }
-        if ($uid === 0) {
-            // No member account with this address: answer like a wrong code
+        $session = session();
+        $uid     = (int) $session->get('2fa_uid');
+        $key     = (string) $session->get('2fa_key');
+        $user    = $this->users->findUser($uid); // looked up without an account too (0), so this takes as long
+        $locks   = $user ?? ['id' => $key, 'locked_until' => null];
+        if (($uid !== 0 && ! $user) || $this->isLocked($locks)) {
+            $this->clearPendingLogin();
+
+            return self::loginFailedMessage();
+        }
+        $attempts = (int) $session->get('2fa_attempts');
+        if ((int) $session->get('2fa_expires') < time() || $attempts >= self::CODE_MAX_ATTEMPTS) {
+            $this->clearPendingLogin();
+
+            return t('The code has expired or too many wrong codes were entered. Please sign in again.');
+        }
+        // Checked in full even without an account – the hash takes its time either way
+        $valid = preg_match('/^\d{6}$/', $code) === 1 && password_verify($code, (string) $session->get('2fa_code'));
+        if (! $valid || ! $user) {
+            $session->set('2fa_attempts', ++$attempts);
+            $this->registerLoginFailure($key);
             $this->throttle->hit($ip, self::IP_MAX_FAILS, self::LOCK_SECONDS);
-            $attempts = (int) session('2fa_attempts') + 1;
-            session()->set('2fa_attempts', $attempts);
+            if ($this->isLocked($locks)) {
+                $this->clearPendingLogin();
+
+                return self::loginFailedMessage();
+            }
             $left = self::CODE_MAX_ATTEMPTS - $attempts;
             if ($left <= 0) {
                 $this->clearPendingLogin();
@@ -548,46 +671,8 @@ final class Auth
 
             return t('Invalid code. {left} attempt(s) left.', ['left' => $left]);
         }
-        $user = $this->users->findUser($uid);
-        if (! $user || $this->isLocked($user)) {
-            model(LoginCodeModel::class)->deleteFor($uid);
-            $this->clearPendingLogin();
 
-            return self::loginFailedMessage();
-        }
-        $codes = model(LoginCodeModel::class);
-        $row   = $codes->latestFor($uid);
-
-        if (! $row || (int) $row['expires_at'] < time() || (int) $row['attempts'] >= self::CODE_MAX_ATTEMPTS) {
-            model(LoginCodeModel::class)->deleteFor($uid);
-            $this->clearPendingLogin();
-
-            return t('The code has expired or too many wrong codes were entered. Please sign in again.');
-        }
-        if (! preg_match('/^\d{6}$/', $code) || ! password_verify($code, $row['code_hash'])) {
-            $codes->countAttempt((int) $row['id']);
-            $this->registerLoginFailure($uid);
-            $this->throttle->hit($ip, self::IP_MAX_FAILS, self::LOCK_SECONDS);
-            if ($this->isLocked($this->users->findUser($uid) ?? ['locked_until' => PHP_INT_MAX])) {
-                model(LoginCodeModel::class)->deleteFor($uid);
-                $this->clearPendingLogin();
-
-                return self::loginFailedMessage();
-            }
-            $left = self::CODE_MAX_ATTEMPTS - (int) $row['attempts'] - 1;
-            if ($left <= 0) {
-                model(LoginCodeModel::class)->deleteFor($uid);
-                $this->clearPendingLogin();
-
-                return t('Too many wrong codes. Please sign in again.');
-            }
-
-            return t('Invalid code. {left} attempt(s) left.', ['left' => $left]);
-        }
-
-        model(LoginCodeModel::class)->deleteFor($uid);
         $this->clearPendingLogin();
-
         $this->startSession($user);
         if ($remember && $user['role'] === 'member') {
             $this->rememberLogin($user);

@@ -379,6 +379,8 @@ return [
     'Too many codes requested. Please sign out and in again to change your e-mail address.' => 'Zu viele Codes angefordert. Bitte melde dich ab und wieder an, um deine E-Mail-Adresse zu ändern.',
     'Security warning: the database can be downloaded from the internet.' => 'Sicherheitswarnung: Die Datenbank kann aus dem Internet heruntergeladen werden.',
     'Your web server ignores the {htaccess} files that protect the folder {folder}. Set the web root (document root) of your domain to the folder {public} of the app – or set {key} in {file} to a folder outside the web root and move {db} there.' => 'Dein Webserver ignoriert die {htaccess}-Dateien, die den Ordner {folder} schützen. Stelle das Web-Verzeichnis (Document Root) deiner Domain auf den Ordner {public} der App ein – oder setze {key} in der {file} auf einen Ordner außerhalb des Web-Verzeichnisses und verschiebe {db} dorthin.',
+    'Security warning: the configuration file {file} can be downloaded from the internet.' => 'Sicherheitswarnung: Die Konfigurationsdatei {file} kann aus dem Internet heruntergeladen werden.',
+    'It contains the key for the IBANs and the mail password. Your web server ignores the {htaccess} files that protect the app – set the web root (document root) of your domain to the folder {public} of the app. Then change the mail password: it may have been read.' => 'Die Datei enthält den Schlüssel für die IBANs und das Mail-Passwort. Dein Webserver ignoriert die {htaccess}-Dateien, die die App schützen – stelle das Web-Verzeichnis (Document Root) deiner Domain auf den Ordner {public} der App ein. Ändere danach das Mail-Passwort: Es könnte gelesen worden sein.',
 
     // Member detail view
     'Edit: {name}' => 'Bearbeiten: {name}',
