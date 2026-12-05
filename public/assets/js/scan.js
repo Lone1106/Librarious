@@ -1,5 +1,6 @@
 /**
- * ISBN barcode scanner with the camera (book form: button data-isbn-scan="<input id>", dialog data-scan-dialog).
+ * ISBN barcode scanner with the camera (book form: button data-isbn-scan="<input id>" – form_field() ids are f_<name> –,
+ * dialog data-scan-dialog).
  *
  * Only on touch devices with a camera (phones, tablets) – needs HTTPS. Reads EAN-13 barcodes starting with 978/979
  * (the ISBN barcode on the back of a book), puts the number into the field and sends the form.
@@ -11,7 +12,8 @@
 
     var button = document.querySelector('[data-isbn-scan]');
     var dialog = document.querySelector('[data-scan-dialog]');
-    if (!button || !dialog || !window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia
+    var input = button && document.getElementById(button.getAttribute('data-isbn-scan'));
+    if (!button || !dialog || !input || !window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia
         || !window.matchMedia('(pointer: coarse)').matches || typeof dialog.showModal !== 'function') {
         return;
     }
@@ -20,7 +22,6 @@
         if (devices.some(function (d) { return d.kind === 'videoinput'; })) button.hidden = false;
     }).catch(function () {});
 
-    var input = document.getElementById(button.getAttribute('data-isbn-scan'));
     var video = dialog.querySelector('video');
     var status = dialog.querySelector('[data-scan-status]');
     var hint = status.textContent;
@@ -96,7 +97,8 @@
                 }
                 try {
                     var source = new Z.RGBLuminanceSource(grey, canvas.width, canvas.height);
-                    return Promise.resolve([reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(source))).getText()]);
+                    // decodeWithState keeps the hints – decode() resets them and tries every format (QR, PDF417 …) per picture
+                    return Promise.resolve([reader.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(source))).getText()]);
                 } catch (e) {
                     return Promise.resolve([]); // nothing found in this picture
                 }
@@ -133,6 +135,7 @@
                 return detector ? null : nativeDetector().then(function (d) { return d || zxingDetector(); }).then(function (d) { detector = d; });
             }).then(scan);
         }).catch(function (err) {
+            if (window.console) console.warn('Scanner:', err && err.name, err && err.message);
             stop();
             var denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
             status.textContent = dialog.getAttribute(denied ? 'data-msg-denied' : 'data-msg-error');

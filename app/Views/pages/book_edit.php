@@ -45,7 +45,7 @@ use App\Libraries\CoverUpload;
             <?php // Scan button inside the field – scans the barcode with the camera (assets/js/scan.js shows it on phones and tablets with a camera) ?>
             <?= form_field('isbn', ['label' => t('ISBN'), 'type' => 'text', 'required' => true, 'span' => 12,
                 'help'  => t('ISBN-10 or ISBN-13, with or without hyphens. A barcode scanner works too.'),
-                'addon' => '<button type="button" class="input-inset-button" data-isbn-scan="isbn" hidden aria-label="' . esc(t('Scan with camera')) . '" title="' . esc(t('Scan with camera')) . '">'
+                'addon' => '<button type="button" class="input-inset-button" data-isbn-scan="f_isbn" hidden aria-label="' . esc(t('Scan with camera')) . '" title="' . esc(t('Scan with camera')) . '">'
                     . icon('scan-line') . '</button>',
             ], $isbnInput, $errors['lookup_isbn'] ?? null) ?>
         <?= form_section_end() ?>
