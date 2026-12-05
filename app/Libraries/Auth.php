@@ -497,6 +497,12 @@ final class Auth
      */
     private function claimMemberCode(?array $user, string $key): bool
     {
+        // A test version e-mails nothing, so there are no mailboxes or mail quota to protect – and its demo address is
+        // public: these limits would be used up by visitors within minutes, and the code would no longer appear for
+        // anyone. The limits per IP address (tooManyCodesMessage()) still apply.
+        if (test_mode()) {
+            return ! $this->isLocked($user ?? ['id' => $key, 'locked_until' => null]);
+        }
         $budget = $user ? self::CODE_BUDGET_KEY : self::NO_ACCOUNT_BUDGET_KEY;
 
         return transaction(function () use ($user, $key, $budget): bool {
