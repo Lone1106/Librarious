@@ -358,11 +358,14 @@ final class Auth
      * Account locked – by MAX_LOGIN_FAILS wrong codes / password re-checks within a day, or by many wrong passwords from
      * different IP addresses? (users.locked_until is no longer set by the app; it is still honoured for older locks.)
      * For an address without an account, $user is ['id' => its addressKey(), 'locked_until' => null].
+     * A test version leaves out the lock by wrong codes: its demo sign-ins are public, so one visitor typing wrong codes
+     * would lock the demo accounts for everyone for a day. Wrong codes still block the IP address (IP_MAX_FAILS).
      */
     public function isLocked(array $user): bool
     {
         return ($user['locked_until'] && (int) $user['locked_until'] > time())
-            || (isset($user['id']) && ($this->throttle->locked('pw:' . $user['id']) || $this->throttle->locked('fail:' . $user['id'])));
+            || (isset($user['id']) && ($this->throttle->locked('pw:' . $user['id'])
+                || (! test_mode() && $this->throttle->locked('fail:' . $user['id']))));
     }
 
     /**
@@ -499,7 +502,8 @@ final class Auth
     {
         // A test version e-mails nothing, so there are no mailboxes or mail quota to protect – and its demo address is
         // public: these limits would be used up by visitors within minutes, and the code would no longer appear for
-        // anyone. The limits per IP address (tooManyCodesMessage()) still apply.
+        // anyone. The limits per IP address (tooManyCodesMessage()) still apply; so does a lock (isLocked() leaves out
+        // the one by wrong codes in a test version).
         if (test_mode()) {
             return ! $this->isLocked($user ?? ['id' => $key, 'locked_until' => null]);
         }
