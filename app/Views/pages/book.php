@@ -88,8 +88,8 @@ $id = (int) $book['id'];
         </div>
 
         <dl class="info-list">
-            <?php // Staff view: the author is one of the details (members see it under the title) ?>
-            <?php if (! $reader && $book['authors']): ?><dt><?= esc(t('Author')) ?></dt><dd><?= esc($book['authors']) ?></dd><?php endif; ?>
+            <?php // Members also see the author under the title ?>
+            <?php if ($book['authors']): ?><dt><?= esc(t('Author')) ?></dt><dd><?= esc($book['authors']) ?></dd><?php endif; ?>
             <?php foreach (['genre' => t('Genre'), 'isbn' => t('ISBN'), 'publisher' => t('Publisher'), 'published' => t('Published'), 'pages' => t('Pages'), 'language' => t('Language')] as $key => $label): ?>
                 <?php if ((string) $book[$key] !== ''): ?>
                     <dt><?= esc($label) ?></dt><dd><?= esc($book[$key]) ?></dd>

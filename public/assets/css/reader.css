@@ -291,11 +291,8 @@ a.shelf-more-card:hover .shelf-more-icon, a.shelf-more-card:focus-visible .shelf
 }
 .genre-tile-icon .icon { width: 104px; height: 104px; stroke-width: 1.5; }
 .genre-tile:hover .genre-tile-icon, .genre-tile:focus-visible .genre-tile-icon { transform: rotate(-2deg) translate(-4px, -6px); opacity: .36; }
-/* "All books": neutral, outlined */
-.genre-tile-all { --tint: var(--text); background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--text); }
-.genre-tile-all:hover, .genre-tile-all:focus-visible { background: var(--surface); box-shadow: inset 0 0 0 1px var(--control-border), 0 14px 26px -18px rgba(0, 0, 0, .35); }
-.genre-tile-all .genre-tile-icon { opacity: .14; }
-.genre-tile-all:hover .genre-tile-icon, .genre-tile-all:focus-visible .genre-tile-icon { opacity: .22; }
+/* "All books": like the genre tiles, in a neutral grey */
+.genre-tile-all { --tint: var(--muted); color: var(--text); }
 /* Genre colours (Settings → Genres): set per element as style="--tint: …" (genre_tint_style() in ui_helper), on the
    tiles, the chips in the genre list and the genre form – where forms.js updates it while a colour is picked. */
 .genre-style { --tint: var(--primary); }
