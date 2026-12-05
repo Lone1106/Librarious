@@ -35,6 +35,8 @@ function icon(string $name, string $class = ''): string
         'arrow-right'   => '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
         'chevron-left'  => '<path d="m15 18-6-6 6-6"/>',
         'chevron-right' => '<path d="m9 18 6-6-6-6"/>',
+        'chevron-up'    => '<path d="m18 15-6-6-6 6"/>',
+        'chevron-down'  => '<path d="m6 9 6 6 6-6"/>',
         'genres'    => '<path d="M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z"/><path d="M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193"/><circle cx="10.5" cy="6.5" r=".5" fill="currentColor"/>',
         // Genre icons (Lucide, ISC) – chosen per genre under Settings → Genres, see App\Libraries\GenreStyle
         'genre-novel' => '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>',
@@ -246,8 +248,6 @@ function iban_field(array $f, ?array $member, ?string $error, string $entered = 
     return view_cell(IbanFieldCell::class, ['field' => $f, 'masked' => $member ? member_iban_masked($member) : '', 'error' => $error, 'entered' => $entered]);
 }
 
-
-
 /**
  * ✕ in the corner of an upload preview (logo, book cover – see assets/js/upload.js): takes back a chosen file, or
  * marks the stored image for removal. $field: name of the hidden "remove" field ('1' = remove on save), only when an
@@ -260,6 +260,8 @@ function upload_remove_button(string $label, ?string $field): string
         . esc(t('Remove the chosen image')) . '" aria-label="' . esc($label) . '" title="' . esc($label) . '"' . ($field === null ? ' hidden' : '') . '>'
         . icon('close') . '</button>';
 }
+
+
 
 // ---------------------------------------------------------------- books and loans
 
@@ -299,7 +301,7 @@ function member_link(array $row, bool $lastNameFirst = false): string
 function sort_link(string $page, string $column, string $label, string $sort, string $dir, array $params): string
 {
     $newDir = $sort === $column && $dir === 'asc' ? 'desc' : 'asc';
-    $arrow  = $sort === $column ? '<span aria-hidden="true">' . ($dir === 'asc' ? '▲' : '▼') . '</span>' : '';
+    $arrow  = $sort === $column ? icon($dir === 'asc' ? 'chevron-up' : 'chevron-down', 'sort-icon') : ''; // aria-sort on the <th> says it
 
     return '<a href="' . esc(url($page, ['sort' => $column, 'dir' => $newDir] + $params)) . '">' . esc($label) . $arrow . '</a>';
 }

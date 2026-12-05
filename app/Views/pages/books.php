@@ -39,7 +39,7 @@
             <option value="title"><?= esc(t('Sort by title')) ?></option>
             <option value="new"<?= $sort === 'new' ? ' selected' : '' ?>><?= esc(t('Newest first')) ?></option>
         </select>
-        <button type="submit" class="btn"><?= esc(t('Search')) ?></button>
+        <button type="submit" class="btn btn-icon" title="<?= esc(t('Search')) ?>"><?= icon('search') ?><span class="visually-hidden"><?= esc(t('Search')) ?></span></button>
         <?php if ($filterParams): ?><a href="<?= esc(url('books')) ?>" class="btn btn-ghost"><?= esc(t('Reset')) ?></a><?php endif; ?>
     </form>
     <?php if ($admin): ?>

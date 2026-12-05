@@ -43,9 +43,6 @@ use App\Models\MemberModel;
     <a class="stat<?= $stats['overdue'] ? ' stat-alert' : '' ?>" href="<?= esc(url('loans', ['view' => 'overdue'])) ?>">
         <span class="stat-value"><?= (int) $stats['overdue'] ?></span><span class="stat-label"><?= esc(t('Overdue')) ?></span>
     </a>
-    <a class="stat" href="<?= esc(url('members')) ?>">
-        <span class="stat-value"><?= (int) $stats['members'] ?></span><span class="stat-label"><?= esc(t('Active members')) ?></span>
-    </a>
 </div>
 
 <div class="grid-2">
@@ -90,6 +87,9 @@ use App\Models\MemberModel;
                 <a class="btn btn-primary btn-sm" href="<?= esc(url('member_edit')) ?>"><span aria-hidden="true">+</span> <?= esc(t('New member')) ?></a>
             <?php endif; ?>
         </div>
+        <a class="card-figure" href="<?= esc(url('members')) ?>">
+            <span class="stat-value"><?= (int) $stats['members'] ?></span> <span class="stat-label"><?= esc(t('Active members')) ?></span>
+        </a>
         <?php if ($missingPrivacyCount): ?>
             <p><span class="badge badge-warn"><?= $missingPrivacyCount ?></span> <?= esc(t('Privacy policy missing')) ?>
                 <a class="small" href="<?= esc(url('members', ['privacy' => 'missing'])) ?>"><?= esc(t('Show all')) ?></a></p>

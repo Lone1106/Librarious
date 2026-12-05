@@ -18,7 +18,7 @@ use App\Libraries\Auth;
 </div>
 <div class="card card-flush">
     <div class="table-scroll" role="region" aria-labelledby="users-caption" tabindex="0">
-    <table class="table">
+    <table class="table table-nowrap">
         <caption id="users-caption" class="visually-hidden"><?= esc(t('Users')) ?></caption>
         <thead><tr>
             <th scope="col"><?= esc(t('Name')) ?></th>

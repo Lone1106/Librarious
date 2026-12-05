@@ -59,6 +59,10 @@
 .lend-form .field:first-of-type { flex: 2; }
 .add-copies { margin: 1rem 0 0; }
 .add-copies .field:first-of-type { flex: 0 0 120px; min-width: 0; }
+@media (max-width: 600px) {
+    .lend-form .field, .lend-form .field:first-of-type, .add-copies .field, .add-copies .field:first-of-type,
+    .lend-form .btn, .add-copies .btn { flex: 1 1 100%; }
+}
 .danger-zone { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.25rem; }
 /* Cover on the book form: preview (current cover or the chosen file, see upload.js) + dropzone */
 .cover-field { display: flex; gap: 1rem; align-items: stretch; }
