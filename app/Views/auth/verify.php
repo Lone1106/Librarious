@@ -40,7 +40,7 @@ use App\Libraries\Auth;
 <?php if ($memberLogin): ?>
     <p class="muted small mt"><?= esc(t('No code? Check the address and your spam folder. Your e-mail address must be registered with the library – ask the library to invite you.')) ?></p>
 <?php endif; ?>
-<div class="row-between small mt">
+<div class="row-between small mt auth-links">
     <form method="post" data-test-allowed>
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="resend">

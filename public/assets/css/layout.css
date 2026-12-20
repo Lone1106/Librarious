@@ -16,9 +16,14 @@
 .content {
   flex: 1 0 auto;
   width: 100%;
-  max-width: 1200px;
+  max-width: 1120px;
   min-width: 0;
-  padding: 2rem 2.5rem 1.5rem;
+  padding: 56px 64px 72px;
+}
+@media (max-width: 1100px) {
+  .content {
+    padding: 40px;
+  }
 }
 
 /* "Made by" – small footer in the bottom right corner (in the page flow, never covers content) */

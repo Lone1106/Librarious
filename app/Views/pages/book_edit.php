@@ -148,7 +148,7 @@ use App\Libraries\CoverUpload;
                 <div class="upload-preview-frame">
                     <div class="cover-preview" data-upload-preview><?php if ($book && $book['cover']): ?><?= book_cover($book) ?><?php endif; ?></div>
                     <?php /* Shown after "remove": what the book will look like without a cover */ ?>
-                    <template data-upload-empty><?= book_cover(['title' => $data['title'] ?: ($book['title'] ?? ''), 'cover' => null]) ?></template>
+                    <template data-upload-empty><?= book_cover(['title' => $data['title'] ?: ($book['title'] ?? ''), 'authors' => $data['authors'] ?? ($book['authors'] ?? ''), 'genre' => $data['genre'] ?? ($book['genre'] ?? ''), 'cover' => null]) ?></template>
                     <?= upload_remove_button(t('Remove cover'), $book && $book['cover'] ? 'remove_cover' : null) ?>
                 </div>
                 <label class="dropzone" data-dropzone>

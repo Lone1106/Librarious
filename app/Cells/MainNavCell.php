@@ -33,12 +33,15 @@ class MainNavCell extends Cell
         if ($auth->isStaff()) {
             $library['member_preview'] = t('Member view');
         }
-        $this->groups = [t('Library') => $library, t('Settings') => $auth->isAdmin() ? [
-            'settings' => t('General'),
-            'genres'   => t('Genres'),
-            'users'    => t('Users'),
-            'log'      => t('Change log'),
-            'account'  => t('My account'),
-        ] : ['account' => t('My account')]];
+        // "My account" is not in the menu: the name at the bottom of the sidebar links to it (layouts/staff.php)
+        $this->groups = [t('Library') => $library];
+        if ($auth->isAdmin()) {
+            $this->groups[t('Settings')] = [
+                'settings' => t('General'),
+                'genres'   => t('Genres'),
+                'users'    => t('Users'),
+                'log'      => t('Change log'),
+            ];
+        }
     }
 }

@@ -61,7 +61,7 @@ use App\Models\MemberModel;
         <?= view_cell(LoanTableCell::class, ['loans' => $pickups, 'dateKey' => 'pickup_until', 'empty' => t('No reservations waiting.')]) ?>
     </section>
 
-    <section class="card">
+    <section class="card dash-overdue">
         <div class="row-between card-head">
             <h2><?= esc(t('Overdue')) ?> <?php if ($stats['overdue']): ?><span class="badge badge-overdue"><?= (int) $stats['overdue'] ?></span><?php endif; ?></h2>
             <?php if ($stats['overdue']): ?><a class="btn btn-sm" href="<?= esc(url('loans', ['view' => 'overdue'])) ?>"><?= esc(t('Show all')) ?></a><?php endif; ?>

@@ -71,7 +71,7 @@
         <form method="post" id="genres-featured" class="form-actions pad">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="featured">
-            <button type="submit" class="btn btn-primary"><?= esc(t('Save start page genres')) ?></button>
+            <button type="submit" class="btn btn-secondary"><?= esc(t('Save start page genres')) ?></button>
             <span class="muted small form-actions-hint"><?= esc(t('At most {max}.', ['max' => $max])) ?></span>
         </form>
     <?php endif; ?>

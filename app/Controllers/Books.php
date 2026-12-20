@@ -12,7 +12,9 @@ use App\Models\TitleModel;
 /** Catalogue: all titles with availability. Staff get a grid with filters, members the reader front end. */
 class Books extends BaseController
 {
-    private const PER_PAGE = 24;
+    // Books per page: full rows in each grid at desktop width – staff 5 columns, members 6
+    private const PER_PAGE        = 25;
+    private const READER_PER_PAGE = 24;
 
     /** The catalogue, optionally of one genre ($genreSlug: /books/jugendbuch). */
     public function index(?string $genreSlug = null)
@@ -48,7 +50,8 @@ class Books extends BaseController
 
         $catalogue = $titles->catalogue($q, $genre, $availability === 'available');
         $total     = $catalogue->countAllResults(false);
-        $pages  = max(1, (int) ceil($total / self::PER_PAGE));
+        $perPage   = reader_mode() ? self::READER_PER_PAGE : self::PER_PAGE;
+        $pages  = max(1, (int) ceil($total / $perPage));
         $page   = min($pages, max(1, (int) query('page')));
         $data   = [
             'q'            => $q,
@@ -57,10 +60,10 @@ class Books extends BaseController
             'genre'        => $genre,
             'genres'       => $titles->genresInUse(), // genre => number of titles
             'total'        => $total,
-            'titles'       => $titles->cataloguePage($catalogue, $sort === 'new', self::PER_PAGE, ($page - 1) * self::PER_PAGE),
+            'titles'       => $titles->cataloguePage($catalogue, $sort === 'new', $perPage, ($page - 1) * $perPage),
             'filterParams' => array_filter(['q' => $q, 'genre' => $genre, 'availability' => $availability, 'sort' => $sort === 'new' ? 'new' : '']),
             'active'       => 'books',
-            'pagination'   => service('pager')->makeLinks($page, self::PER_PAGE, $total, 'librarious'),
+            'pagination'   => service('pager')->makeLinks($page, $perPage, $total, 'librarious'),
         ];
 
         if (! reader_mode()) {

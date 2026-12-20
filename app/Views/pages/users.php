@@ -59,7 +59,7 @@ use App\Libraries\Auth;
     <form method="post" id="users-notify" class="form-actions pad">
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="notify">
-        <button type="submit" class="btn btn-primary"><?= esc(t('Save reservation e-mails')) ?></button>
+        <button type="submit" class="btn btn-secondary"><?= esc(t('Save reservation e-mails')) ?></button>
         <span class="muted small form-actions-hint"><?= esc(t('Checked administrators get an e-mail for every new reservation.')) ?></span>
     </form>
 </div>

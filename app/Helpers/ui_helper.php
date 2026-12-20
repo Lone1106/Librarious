@@ -273,7 +273,92 @@ function book_cover(array $title, string $size = 'sm'): string
         return '<img class="cover cover-' . esc($size) . '" src="' . esc($url) . '" alt="" loading="lazy">';
     }
 
-    return '<span class="cover cover-' . esc($size) . ' cover-placeholder" aria-hidden="true"><span>' . esc(mb_strimwidth((string) $title['title'], 0, 60, '…')) . '</span></span>';
+    return generated_cover($title, $size);
+}
+
+/**
+ * Fallback cover of a book without a cover image: a typographic cover in one of four publisher-style layouts (classic,
+ * large title, classics series with frame and label, printed motif), with paper grain, light and the hinge near the
+ * spine. Colour, layout and motif come from a hash of the title, so a book looks the same everywhere – also in the
+ * book form's preview before it has an ID. Everything is sized in cqi (percent of the cover's width, see books.css),
+ * so the same cover works from the lists to the book page.
+ */
+function generated_cover(array $title, string $size = 'sm'): string
+{
+    // background, text, accent (rules and motifs), paper (label of the classics series)
+    $palettes = [
+        ['#9a2e26', '#f4ede0', '#e7c36a', '#f2ecdf'], // red
+        ['#1f2b44', '#eee8da', '#d0ad5f', '#efe9dc'], // navy
+        ['#191919', '#f2eee6', '#d65a3c', '#efe9dc'], // black
+        ['#f1eee7', '#1b1b1b', '#b3311f', '#ffffff'], // white
+        ['#e5d9c1', '#2a2420', '#7d2f23', '#f6f1e6'], // cream
+        ['#d8a42f', '#1a1a1a', '#1a1a1a', '#f4ecd9'], // mustard
+        ['#d6632c', '#fbf6ee', '#1a1a1a', '#f6efe3'], // orange
+        ['#25402f', '#ece5d3', '#d0ad5f', '#ece6d6'], // fir green
+        ['#5b1e2b', '#f0e5d7', '#d0ad5f', '#efe6d8'], // bordeaux
+        ['#1f5661', '#f1ece2', '#e4b24c', '#efeadf'], // petrol
+        ['#a9c1d3', '#14233a', '#b3311f', '#f3f1ea'], // light blue
+        ['#d8a59a', '#2a1a18', '#1f2b44', '#f6efe8'], // old rose
+        ['#25479d', '#f6f3ec', '#f2c84b', '#f3efe6'], // cobalt
+    ];
+    $name                        = trim((string) $title['title']);
+    $author                      = trim(explode(',', (string) ($title['authors'] ?? ''))[0]);
+    $genre                       = trim((string) ($title['genre'] ?? ''));
+    [$bg, $ink, $accent, $paper] = $palettes[crc32('palette:' . $name) % count($palettes)];
+    $layout                      = ['classic', 'large', 'frame', 'motif'][crc32('layout:' . $name) % 4];
+    $shade                       = round(0.93 + (crc32('shade:' . $name) % 1000) / 1000 * 0.12, 3); // like different print runs
+
+    // Average character widths (last-but-two argument) measured for Cormorant Garamond (serif layouts) and Instrument Sans (motif)
+    $fontSize = match ($layout) {
+        'large' => cover_title_size($name, 80, 4, 0.53, 11, 24),
+        'frame' => cover_title_size($name, 58, 3, 0.5, 6.5, 11),
+        'motif' => cover_title_size($name, 82, 2, 0.74, 4.8, 8),
+        default => cover_title_size($name, 78, 3, 0.51, 8, 15),
+    };
+    $t  = '<span class="cv-title cv-text" style="font-size:' . $fontSize . 'cqi">' . esc(mb_strimwidth($name, 0, 80, '…')) . '</span>';
+    $by = $author !== '' ? '<span class="cv-author cv-text">' . esc($author) . '</span>' : '';
+
+    $body = match ($layout) {
+        'large' => '<span class="cv-large">' . $t . '<span class="cv-foot cv-text">' . ($by ?: '<span></span>')
+            . ($genre !== '' ? '<span class="cv-genre">' . esc($genre) . '</span>' : '') . '</span></span>',
+        'frame' => '<span class="cv-frame-outer"></span><span class="cv-frame-inner"></span>'
+            . '<span class="cv-label">' . $t . '<span class="cv-label-rule"></span>' . $by . '</span>',
+        'motif' => '<svg class="cv-motif" viewBox="0 0 100 96" preserveAspectRatio="xMidYMid meet" focusable="false">'
+            . cover_motif(crc32('motif:' . $name) % 4, $ink, $accent) . '</svg><span class="cv-halftone"></span>'
+            . '<span class="cv-motif-text">' . $t . $by . '</span>',
+        default => '<span class="cv-classic">' . $by . '<span class="cv-rule"></span>' . $t . '</span>',
+    };
+
+    return '<span class="cover cover-' . esc($size) . ' cover-placeholder cv-layout-' . $layout . '" aria-hidden="true"'
+        . ' style="--cv-bg:' . $bg . ';--cv-ink:' . $ink . ';--cv-accent:' . $accent . ';--cv-paper:' . $paper . ';--cv-shade:' . $shade . '">'
+        . '<span class="cv-art">' . $body . '</span>'
+        . '<span class="cv-grain"></span><span class="cv-light"></span><span class="cv-hinge"></span></span>';
+}
+
+/**
+ * Title size in cqi (percent of the cover width), so the title fits in at most $lines lines of $width cqi and its
+ * longest word fits on one line. $cw is the average character width of the font in em.
+ */
+function cover_title_size(string $title, float $width, int $lines, float $cw, float $min, float $max): float
+{
+    $length  = max(1, mb_strlen($title));
+    $longest = max(array_map('mb_strlen', preg_split('/\s+/u', $title) ?: [$title]));
+    $size    = min($max, ($width * $lines) / ($length * $cw), $width / (max(1, $longest) * $cw));
+
+    return round(max($min, $size), 2);
+}
+
+/** Screen-printed motif, slightly off register: a layer in the text colour under the shape in the accent colour. */
+function cover_motif(int $motif, string $ink, string $accent): string
+{
+    $shape = match ($motif) {
+        0       => '<circle cx="50" cy="50" r="29"/>',
+        1       => '<path d="M14 74 A36 36 0 0 1 86 74 Z"/><rect x="14" y="79" width="72" height="3"/>',
+        2       => '<rect x="24" y="30" width="12" height="52"/><rect x="44" y="18" width="12" height="64"/><rect x="64" y="40" width="12" height="42"/>',
+        default => '<path d="M29 84 V50 A21 21 0 0 1 71 50 V84 Z"/>',
+    };
+
+    return '<g transform="translate(2.2 1.6)" fill="' . $ink . '" opacity=".85">' . $shape . '</g><g fill="' . $accent . '">' . $shape . '</g>';
 }
 
 /** State of a loan row (or a copy row joined with its open loan): available, reserved, lent or overdue. */

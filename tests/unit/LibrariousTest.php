@@ -88,7 +88,7 @@ final class LibrariousTest extends CIUnitTestCase
             $colors = Theme::accentColors($chosen);
             // White text on buttons, accent text on the light and the dark background
             $this->assertGreaterThanOrEqual(4.5, Theme::contrastRatio($colors['primary'], '#ffffff'), $chosen);
-            $this->assertGreaterThanOrEqual(4.5, Theme::contrastRatio($colors['primary_dark'], '#1a1a1a'), $chosen);
+            $this->assertGreaterThanOrEqual(4.5, Theme::contrastRatio($colors['primary_dark'], '#1a1e1c'), $chosen);
         }
         $this->assertSame(Theme::DEFAULT_COLOR, Theme::normalize('red'));
     }
@@ -133,7 +133,7 @@ final class LibrariousTest extends CIUnitTestCase
         foreach (['#ffff00', '#ffffff', '#000000', '#be123c', 'invalid'] as $color) {
             $tint = GenreStyle::tint($color);
             $this->assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', $tint, $color);
-            $this->assertGreaterThanOrEqual(4.5, Theme::contrastRatio($tint, '#fdfcf9'), "tint of {$color}");
+            $this->assertGreaterThanOrEqual(4.5, Theme::contrastRatio($tint, '#ffffff'), "tint of {$color}");
         }
     }
 

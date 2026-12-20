@@ -22,8 +22,8 @@ final class Theme
 
     /** Backgrounds accent-coloured text is shown on – keep in sync with public/assets/css/tokens.css and tokens-dark.css. */
     private const ACCENT_BACKGROUNDS = [
-        'light' => ['surface' => '#fdfcf9', 'others' => ['#f3f0e8', '#f8f6f0'], 'soft' => 0.10],
-        'dark'  => ['surface' => '#1a1a1a', 'others' => ['#121212', '#202020'], 'soft' => 0.22],
+        'light' => ['surface' => '#ffffff', 'others' => ['#f3f5f4'], 'soft' => 0.10],
+        'dark'  => ['surface' => '#1a1e1c', 'others' => ['#131615', '#202523'], 'soft' => 0.22],
     ];
 
     /** @var array<string, array{primary: string, primary_dark: string}> */

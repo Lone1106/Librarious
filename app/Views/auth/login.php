@@ -25,7 +25,7 @@
     <?php endif; ?>
     <button type="submit" class="btn btn-primary btn-block"><?= esc($staff ? t('Continue') : t('Send login code')) ?></button>
 </form>
-<p class="small mt">
+<p class="small mt auth-switch">
     <?php if ($staff): ?>
         <a href="<?= esc(url('login')) ?>"><?= esc(t('Members: sign in with an e-mail code')) ?></a>
     <?php else: ?>

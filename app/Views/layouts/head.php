@@ -9,7 +9,7 @@
  * @var list<string>  $js
  */
 $stylesheets = ['fonts', 'tokens', 'tokens-dark', 'base', 'accessibility', 'layout', 'sidebar', 'mobile-nav', 'auth',
-    'buttons', 'forms', 'upload', 'cards', 'tables', 'feedback', 'dialog', 'import', 'audit', 'books', 'reader'];
+    'buttons', 'forms', 'upload', 'cards', 'tables', 'feedback', 'dialog', 'import', 'audit', 'books', 'dashboard', 'reader'];
 $scripts = ['theme', 'confirm', 'forms', 'nav', 'upload', 'exposure', 'scan', 'testmode'];
 ?><!DOCTYPE html>
 <html lang="<?= esc(ui_lang()) ?>"<?= theme() ? ' data-theme="' . theme() . '"' : '' ?><?= test_mode() ? ' data-test-mode="' . esc(t('Disabled in the test version – you can look around, but not change anything.')) . '"' : '' ?> style="<?= esc(accent_css()) ?>">

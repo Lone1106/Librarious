@@ -10,16 +10,75 @@
 .badge-overdue   { background: var(--danger-soft);       color: var(--danger-text); }
 .badge-returned, .badge-cancelled, .badge-expired { background: var(--badge-former-bg); color: var(--badge-former-text); }
 
-/* Covers: real image or a placeholder in the accent colour (book spine look) */
-.cover { display: block; flex-shrink: 0; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; background: var(--surface-2); box-shadow: var(--shadow); }
+/* Covers: real image or a generated typographic cover (generated_cover() in ui_helper.php). No shadow; a faint inner
+   outline keeps pale covers from dissolving into the page (an outline also works on <img>). */
+.cover {
+    display: block; flex-shrink: 0; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; background: var(--surface-2);
+    outline: 1px solid rgba(128, 128, 128, .16); outline-offset: -1px;
+}
 .cover-sm { width: 100%; }
 .cover-lg { width: 220px; max-width: 40vw; }
+
+/* Generated cover: everything sized in cqi (percent of the cover's width), from the lists to the book page */
 .cover-placeholder {
-    display: grid; place-items: center; padding: .75rem; text-align: center; overflow: hidden;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 80%, #000) 0 6%, var(--primary) 6%);
-    color: #fff; font-weight: 600; font-size: .85rem; line-height: 1.25; overflow-wrap: anywhere;
+    --cv-serif: "Cormorant Garamond", Georgia, serif;
+    position: relative; overflow: hidden; container-type: inline-size;
+    background: var(--cv-bg); color: var(--cv-ink); filter: brightness(var(--cv-shade, 1));
+    font-weight: 400; line-height: 1.2; text-align: left;
 }
-.cover-lg.cover-placeholder { font-size: 1.1rem; padding: 1.25rem; }
+.cv-art, .cv-art > span { position: absolute; inset: 0; }
+.cv-art span { display: block; }
+.cv-title { text-wrap: balance; overflow-wrap: break-word; hyphens: auto; font-variant-numeric: lining-nums; } /* "111", not "ııı" */
+.cv-author { font-family: var(--font); text-transform: uppercase; }
+
+/* Classic: author, rule, centred title */
+.cv-classic { display: flex !important; flex-direction: column; align-items: center; padding: 13cqi 8cqi 9cqi 11cqi; text-align: center; }
+.cv-classic .cv-author { font-size: 4.2cqi; line-height: 1.25; letter-spacing: .2em; opacity: .85; }
+.cv-rule { flex: none; width: 13cqi; height: .7cqi; margin-top: 8cqi; background: var(--cv-accent); }
+.cv-classic .cv-title { margin-top: 8cqi; font-family: var(--cv-serif); font-weight: 500; line-height: 1.02; }
+
+/* Large title: serif title flush left, author and genre at the foot */
+.cv-large { display: flex !important; flex-direction: column; padding: 9cqi 7cqi 8cqi 11cqi; }
+.cv-large .cv-title { font-family: var(--cv-serif); font-weight: 500; line-height: .96; letter-spacing: -.01em; }
+.cv-foot { display: flex !important; align-items: flex-end; justify-content: space-between; gap: 4cqi; margin-top: auto; line-height: 1.25; }
+.cv-foot .cv-author { font-size: 4.2cqi; letter-spacing: .16em; }
+.cv-genre { flex-shrink: 0; font-family: var(--cv-serif); font-size: 4.4cqi; font-style: italic; opacity: .75; }
+
+/* Classics series: ruled frame, paper label */
+.cv-art .cv-frame-outer { inset: 5.5cqi; border: .7cqi solid var(--cv-accent); }
+.cv-art .cv-frame-inner { inset: 7.5cqi; border: .3cqi solid var(--cv-accent); }
+.cv-art .cv-label {
+    inset: 24cqi 15cqi auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 62cqi; padding: 7cqi 5cqi; text-align: center;
+    background: var(--cv-paper); color: #1d1a17; box-shadow: 0 .4cqi .8cqi rgb(0 0 0 / .18);
+}
+.cv-label .cv-title { font-family: var(--cv-serif); font-style: italic; line-height: 1.05; }
+.cv-label-rule { width: 10cqi; height: .4cqi; margin-top: 5cqi; background: currentColor; opacity: .5; }
+.cv-label .cv-author { margin-top: 4cqi; font-size: 3.6cqi; line-height: 1.25; letter-spacing: .18em; }
+
+/* Printed motif (slightly off register) with a halftone, title in spaced capitals below */
+.cv-motif { position: absolute; inset: 0 0 auto; width: 100%; height: 96cqi; }
+.cv-art .cv-halftone {
+    inset: 0 0 auto; height: 96cqi; pointer-events: none; mix-blend-mode: multiply; opacity: .14;
+    background-image: radial-gradient(rgb(0 0 0 / .5) 22%, transparent 26%); background-size: 2.4cqi 2.4cqi;
+}
+.cv-art .cv-motif-text { inset: auto 0 0; display: flex; flex-direction: column; gap: 3cqi; padding: 0 8cqi 10cqi 11cqi; }
+.cv-motif-text .cv-title { font-family: var(--font); line-height: 1.15; letter-spacing: .14em; text-transform: uppercase; }
+.cv-motif-text .cv-author { font-family: var(--cv-serif); font-size: 5cqi; font-style: italic; line-height: 1.25; text-transform: none; opacity: .8; }
+
+/* Material: paper grain, light falling across, the hinge crease near the spine */
+.cv-grain, .cv-light, .cv-hinge { position: absolute; inset: 0; pointer-events: none; }
+.cv-grain {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 160px; mix-blend-mode: multiply; opacity: .2;
+}
+.cv-light { background: linear-gradient(118deg, rgb(255 255 255 / .13), transparent 38%, transparent 62%, rgb(0 0 0 / .12)); }
+.cv-hinge {
+    right: auto; width: 8cqi;
+    background: linear-gradient(90deg, rgb(0 0 0 / .28), rgb(0 0 0 / .06) 38%, rgb(255 255 255 / .16) 58%, rgb(0 0 0 / .06) 72%, transparent);
+}
+/* Small covers in lists: no text, it would be too small to read */
+.loan-cover .cv-text, .rrow .cv-text { visibility: hidden; }
 
 /* Catalogue grid */
 .book-grid {
@@ -72,7 +131,6 @@
 }
 .cover-preview:has(> *) { border: 0; }
 .cover-preview > .cover, .cover-preview > img { width: 100%; height: 100%; object-fit: cover; }
-.cover-preview > .cover-placeholder { font-size: .7rem; padding: .5rem; }
 .cover-options { margin-top: .6rem; }
 @media (max-width: 560px) {
     .cover-field { flex-direction: column; }
@@ -93,7 +151,6 @@
 .loan-item { display: flex; gap: 1rem; align-items: center; padding: .75rem 0; border-bottom: 1px solid var(--border); }
 .loan-item:last-child { border-bottom: 0; }
 .loan-cover { width: 52px; flex-shrink: 0; }
-.loan-cover .cover-placeholder { font-size: 0; }
 .loan-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
 .loan-actions { flex-shrink: 0; }
 .loan-list-compact .loan-cover { width: 36px; }
@@ -102,7 +159,6 @@
 .mini-books { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: .75rem; }
 .mini-books a { display: flex; flex-direction: column; gap: .35rem; color: var(--text); font-size: .8rem; line-height: 1.25; }
 .mini-books a span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.mini-books .cover-placeholder { font-size: 0; }
 .stat-alert { border-color: var(--danger-border); }
 .stat-alert .stat-value { color: var(--danger-text); }
 

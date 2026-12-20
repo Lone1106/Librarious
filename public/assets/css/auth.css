@@ -8,6 +8,19 @@ body.auth { display: flex; flex-direction: column; min-height: 100vh; }
 .auth .card h1 { font-size: 1.3rem; }
 .auth-theme { position: absolute; top: .75rem; right: .75rem; }
 
+/* Secondary links (switch between member and staff sign-in; new code and back on the code page): grey, no underline,
+   instead of in the accent colour */
+.auth-switch { text-align: center; }
+.auth-switch a, .auth-links a, .auth-links .link-button { color: var(--muted); text-decoration: none; }
+.auth-switch a:hover, .auth-switch a:focus-visible,
+.auth-links a:hover, .auth-links a:focus-visible, .auth-links .link-button:hover, .auth-links .link-button:focus-visible {
+    color: var(--text); text-decoration: none;
+}
+
+/* "Stay signed in" on the code page: one line on wider screens; when it wraps, the box stays with the first line */
+.auth .checkbox { align-items: flex-start; font-size: .9rem; line-height: 1.4; }
+.auth .checkbox input { flex-shrink: 0; margin: .05rem 0 0; }
+
 .code-input { font-size: 1.6rem !important; letter-spacing: .4em; text-align: center; font-variant-numeric: tabular-nums; }
 
 .lang-switch { display: flex; gap: .75rem; justify-content: flex-end; margin: -.5rem 0 .5rem; }
